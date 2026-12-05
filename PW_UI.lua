@@ -1869,15 +1869,34 @@ function UI.create(dependencies)
                     notify("Donation Chat Emote", SETTINGS.donationEmoteEnabled and "Enabled." or "Disabled.", 4)
                 end)
 
+                -- The Advent calendar temporarily takes this toggle's daily claim slot.
+                local ADVENT_OPENS_AT = 1796083200
+                local ADVENT_DOOR_COUNT = 25
+                local function getAdventClaimTarget()
+                    local door = math.floor((os.time() - ADVENT_OPENS_AT) / 86400) + 1
+                    if door < 1 or door > ADVENT_DOOR_COUNT then return nil, nil end
+                    local seasonRuntime = ReplicatedStorage:FindFirstChild("SeasonRuntime")
+                    local advent = seasonRuntime and seasonRuntime:FindFirstChild("Advent")
+                    local replicated = advent and advent:FindFirstChild("Replicated")
+                    local remote = replicated and replicated:FindFirstChild("Remote")
+                    if remote and remote:IsA("RemoteFunction") then return remote, door end
+                    return nil, nil
+                end
+
                 local autoClaimDailyRewardsButton = Instance.new("TextButton")
                 autoClaimDailyRewardsButton.Size = UDim2.new(0, 330, 0, 30)
                 autoClaimDailyRewardsButton.Position = UDim2.new(0, 10, 0, 230)
                 autoClaimDailyRewardsButton.TextColor3 = Color3.fromRGB(255, 255, 255)
                 autoClaimDailyRewardsButton.Parent = extraContent
+                local rewardHint = addFeatureHint(extraContent, "Claims when available and waits for the next daily reset.", 10, 264, 330)
                 local function refreshAutoClaimDailyRewardsButton()
                     local enabled = SETTINGS.autoClaimDailyRewards == true
-                    autoClaimDailyRewardsButton.Text = enabled and "Auto Claim Daily Rewards: ON" or "Auto Claim Daily Rewards: OFF"
-                    autoClaimDailyRewardsButton.BackgroundColor3 = enabled and Color3.fromRGB(44, 170, 88) or Color3.fromRGB(80, 80, 80)
+                    local adventRemote = getAdventClaimTarget()
+                    local featureName = adventRemote and "Auto Claim Advent Rewards" or "Auto Claim Daily Rewards"
+                    autoClaimDailyRewardsButton.Text = featureName .. (enabled and ": ON" or ": OFF")
+                    rewardHint.Text = adventRemote
+                        and "Claims today's Advent door when available."
+                        or "Claims when available and waits for the next daily reset."
                 end
                 refreshAutoClaimDailyRewardsButton()
                 styleButton(autoClaimDailyRewardsButton)
@@ -1886,38 +1905,60 @@ function UI.create(dependencies)
                     refreshAutoClaimDailyRewardsButton()
                     pcall(SaveSettings)
                 end)
-                addFeatureHint(extraContent, "Claims when available and waits for the next daily reset.", 10, 264, 330)
 
                 task.spawn(function()
-                    local nextDailyClaimAt = 0
+                    local nextRewardClaimAt = 0
+                    local lastRewardMode = nil
                     while extraContent.Parent do
-                        if SETTINGS.autoClaimDailyRewards == true and os.time() >= nextDailyClaimAt then
-                            local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-                            local mainGui = playerGui and playerGui:FindFirstChild("Main")
-                            local folder = mainGui and mainGui:FindFirstChild("Folder")
-                            local dailyLogins = folder and folder:FindFirstChild("DailyLogins")
-                            local dailyRewardsScript = dailyLogins and dailyLogins:FindFirstChild("DailyRewardsScript")
-                            local dailyRewardsRemote = ReplicatedStorage:FindFirstChild("DailyRewards")
-                            if dailyRewardsScript and dailyRewardsScript:IsA("LocalScript")
-                                and dailyRewardsRemote and dailyRewardsRemote:IsA("RemoteFunction") then
-                                local callOk, claimed, rewardData, dailyStatus = pcall(function()
-                                    return dailyRewardsRemote:InvokeServer("Claim")
+                        local adventRemote, adventDoor = getAdventClaimTarget()
+                        local rewardMode = adventRemote and "advent" or "daily"
+                        if rewardMode ~= lastRewardMode then
+                            lastRewardMode = rewardMode
+                            nextRewardClaimAt = 0
+                            refreshAutoClaimDailyRewardsButton()
+                        end
+                        if SETTINGS.autoClaimDailyRewards == true and os.time() >= nextRewardClaimAt then
+                            if adventRemote then
+                                nextRewardClaimAt = os.time() + 60
+                                local callOk, claimed, rewardData, adventStatus = pcall(function()
+                                    return adventRemote:InvokeServer("Claim", adventDoor)
                                 end)
-                                if callOk and claimed == true then
-                                    local resetsAt = type(dailyStatus) == "table" and tonumber(dailyStatus.resetsAt) or nil
-                                    nextDailyClaimAt = resetsAt and resetsAt > os.time() and resetsAt or (os.time() + 86400)
-                                    notify("Daily Rewards", "Daily reward claimed.", 5)
-                                else
-                                    nextDailyClaimAt = os.time() + 60
+                                local status = type(adventStatus) == "table" and adventStatus
+                                    or (type(rewardData) == "table" and rewardData or nil)
+                                if callOk and (claimed == true or (status and status.claimed == true)) then
+                                    local resetsAt = status and tonumber(status.resetsAt) or nil
+                                    nextRewardClaimAt = resetsAt and resetsAt > os.time() and resetsAt or (os.time() + 86400)
+                                    if claimed == true then
+                                        notify("Advent Rewards", ("Door %d claimed."):format(adventDoor), 5)
+                                    end
                                 end
                             else
-                                nextDailyClaimAt = os.time() + 60
+                                local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+                                local mainGui = playerGui and playerGui:FindFirstChild("Main")
+                                local folder = mainGui and mainGui:FindFirstChild("Folder")
+                                local dailyLogins = folder and folder:FindFirstChild("DailyLogins")
+                                local dailyRewardsScript = dailyLogins and dailyLogins:FindFirstChild("DailyRewardsScript")
+                                local dailyRewardsRemote = ReplicatedStorage:FindFirstChild("DailyRewards")
+                                if dailyRewardsScript and dailyRewardsScript:IsA("LocalScript")
+                                    and dailyRewardsRemote and dailyRewardsRemote:IsA("RemoteFunction") then
+                                    local callOk, claimed, rewardData, dailyStatus = pcall(function()
+                                        return dailyRewardsRemote:InvokeServer("Claim")
+                                    end)
+                                    if callOk and claimed == true then
+                                        local resetsAt = type(dailyStatus) == "table" and tonumber(dailyStatus.resetsAt) or nil
+                                        nextRewardClaimAt = resetsAt and resetsAt > os.time() and resetsAt or (os.time() + 86400)
+                                        notify("Daily Rewards", "Daily reward claimed.", 5)
+                                    else
+                                        nextRewardClaimAt = os.time() + 60
+                                    end
+                                else
+                                    nextRewardClaimAt = os.time() + 60
+                                end
                             end
                         end
                         task.wait(5)
                     end
                 end)
-
                 addFeatureHint(frame, "Prevents idle disconnection.", 210, 13, 190)
                 addFeatureHint(frame, "Keeps activity input running.", 210, 45, 190)
                 addFeatureHint(frame, "Replays the selected emote automatically.", 210, 223, 190)
