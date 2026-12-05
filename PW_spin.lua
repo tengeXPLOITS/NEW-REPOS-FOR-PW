@@ -17,6 +17,7 @@ function Spin.create(dependencies)
     local returnDistance = 12
     local helicopterIdleSpinSpeed = 2.7
     local helicopterTakeoffSpinSpeed = 14
+    local helicopterFrameInterval = 1 / 30
     local helicopterFlightRoute = {
         CFrame.new(41.104126, 0.146320343, 31.5523529, 0.866007268, 0, 0.500031412, 0, 1, 0, -0.500031412, 0, 0.866007268),
         CFrame.new(-46.3318481, 0.146320343, 35.1495514, 1, 0, 0, 0, 1, 0, 0, 0, 1),
@@ -36,9 +37,12 @@ function Spin.create(dependencies)
     end
     local currentHelicopterSpinTask
     local currentHelicopterIdleTask
+    local currentHelicopterIdleRoot
     local currentLapTask
     local accumulatedSpinY
     local currentAstronautIdleTrack
+    local pausedSpinPart
+    local pausedSpinTorque
     local pendingHelicopterRaisedAmount = 0
     local helicopterStopAt = nil
     local pendingLapCount = 0
@@ -87,7 +91,7 @@ function Spin.create(dependencies)
     end
 
     local function getHelicopterSpinSpeedForAmount(amount)
-        return math.min(48, 20 + (math.sqrt(math.max(1, tonumber(amount) or 1)) * 1.5))
+        return math.min(20, 10 + (math.sqrt(math.max(1, tonumber(amount) or 1)) * 0.5))
     end
 
     local function applyHelicopterCFrame(root, position, spinYaw, forwardVector)
@@ -148,20 +152,50 @@ function Spin.create(dependencies)
         return body
     end
 
+    local function pauseMainSpin(root)
+        local spin = root and root:FindFirstChild("Spin")
+        if not (spin and spin:IsA("BodyAngularVelocity")) then return end
+        if pausedSpinPart ~= spin then
+            pausedSpinPart = spin
+            pausedSpinTorque = spin.MaxTorque
+        end
+        spin.MaxTorque = Vector3.new(0, 0, 0)
+    end
+
+    local function resumeMainSpin()
+        if pausedSpinPart and pausedSpinPart.Parent and pausedSpinTorque then
+            pausedSpinPart.MaxTorque = pausedSpinTorque
+        end
+        pausedSpinPart = nil
+        pausedSpinTorque = nil
+    end
+
+    local function sendHelicopterChat(message)
+        task.spawn(function()
+            local sent, sendError = sendChatMessage(message)
+            if not sent then warn("[PLS WAIT] Could not send helicopter chat:", sendError) end
+        end)
+    end
+
     local function stopHelicopterIdleTask()
         if currentHelicopterIdleTask then
             pcall(function() task.cancel(currentHelicopterIdleTask) end)
             currentHelicopterIdleTask = nil
         end
+        currentHelicopterIdleRoot = nil
     end
 
     local function startHelicopterIdleMode()
         if not settings.helicopterEnabled then return false end
         local character, humanoid, root = getCharacterHumanoidRoot()
         if not (character and humanoid and root) then return false end
+        pauseMainSpin(root)
+        if currentHelicopterIdleTask and currentHelicopterIdleRoot == root
+            and root:FindFirstChild("HL1__HELI") then return true end
         loadAstronautIdle()
         local body = getHelicopterBody(root)
         stopHelicopterIdleTask()
+        currentHelicopterIdleRoot = root
         body.AngularVelocity = Vector3.new(0, 0, 0)
         currentHelicopterIdleTask = task.spawn(function()
             local rampDuration = 0.7
@@ -171,19 +205,15 @@ function Spin.create(dependencies)
                 if body.Parent then
                     body.AngularVelocity = Vector3.new(0, helicopterIdleSpinSpeed * (t * t), 0)
                 end
-                task.wait()
+                task.wait(helicopterFrameInterval)
             end
-            while settings.helicopterEnabled and root.Parent do
-                if body.Parent then
-                    body.AngularVelocity = Vector3.new(0, helicopterIdleSpinSpeed, 0)
-                end
-                if not settings.donationJumpActive then
-                    pcall(function()
-                        root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                        root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-                    end)
-                end
-                task.wait()
+            if body.Parent then body.AngularVelocity = Vector3.new(0, helicopterIdleSpinSpeed, 0) end
+            while settings.helicopterEnabled and root.Parent and body.Parent do
+                task.wait(0.25)
+            end
+            if currentHelicopterIdleRoot == root then
+                currentHelicopterIdleTask = nil
+                currentHelicopterIdleRoot = nil
             end
         end)
         if not settings.donationJumpActive then
@@ -410,7 +440,14 @@ function Spin.create(dependencies)
         stopHelicopterIdleTask()
         stopAstronautIdle()
         restoreAnimateScript()
+        resumeMainSpin()
         local _, _, root = getCharacterHumanoidRoot()
+        if root then
+            pcall(function()
+                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+            end)
+        end
         local body = root and root:FindFirstChild("HL1__HELI")
         if body then
             body:Destroy()
@@ -426,7 +463,7 @@ function Spin.create(dependencies)
 
         currentHelicopterSpinTask = task.spawn(function()
             while currentLapTask and settings.helicopterEnabled do
-                task.wait()
+                task.wait(0.1)
             end
             while pendingHelicopterRaisedAmount > 0 and settings.helicopterEnabled do
                 local amount = math.max(1, tonumber(pendingHelicopterRaisedAmount) or 1)
@@ -434,6 +471,7 @@ function Spin.create(dependencies)
                 local character, humanoid, root = getCharacterHumanoidRoot()
                 if not (character and humanoid and root) then break end
                 stopHelicopterIdleTask()
+                pauseMainSpin(root)
 
                 local ok, err = pcall(function()
                     loadAstronautIdle()
@@ -452,6 +490,8 @@ function Spin.create(dependencies)
                     local baseIdleSpeed = helicopterIdleSpinSpeed
                     local body = getHelicopterBody(root)
                     body.AngularVelocity = Vector3.new(0, 0, 0)
+                    root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                    root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
                     local currentCF = root.CFrame
                     local currentPosition = currentCF.Position
                     local awayDirection = Vector3.new(prepTargetCF.LookVector.X, 0, prepTargetCF.LookVector.Z)
@@ -464,10 +504,7 @@ function Spin.create(dependencies)
                         local t = math.clamp((tick() - prepStart) / turnDuration, 0, 1)
                         local easedT = t * t * (3 - (2 * t))
                         root.CFrame = currentCF:Lerp(facingTargetCF, easedT)
-                        body.AngularVelocity = Vector3.new(0, 0, 0)
-                        root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                        root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-                        task.wait()
+                        task.wait(helicopterFrameInterval)
                     end
                     root.CFrame = facingTargetCF
 
@@ -475,7 +512,7 @@ function Spin.create(dependencies)
                     local yaw = 0
                     local lastFrameTick = tick()
                     if type(sendDonationThankYou) == "function" then
-                        sendDonationThankYou(amount)
+                        task.spawn(sendDonationThankYou, amount)
                     end
                     local countdownDuration = 3
                     local countdownStart = tick()
@@ -488,17 +525,13 @@ function Spin.create(dependencies)
                         local t = math.clamp(elapsed / countdownDuration, 0, 1)
                         local spinSpeed = 0.45 + ((targetSpinSpeed - 0.45) * (t * t))
                         yaw += spinSpeed * dt
-                        body.AngularVelocity = Vector3.new(0, 0, 0)
-                        root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                        root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
                         applyHelicopterCFrame(root, startPos, yaw, prepTargetCF.LookVector)
                         local countdownNumber = math.ceil(countdownDuration - elapsed)
                         if countdownNumber < nextCountdownNumber then
                             nextCountdownNumber = countdownNumber
-                            local sent, sendError = sendChatMessage("TAKEOFF IN " .. countdownNumber .. "...")
-                            if not sent then warn("[PLS WAIT] Could not send helicopter countdown:", sendError) end
+                            sendHelicopterChat("TAKEOFF IN " .. countdownNumber .. "...")
                         end
-                        task.wait()
+                        task.wait(helicopterFrameInterval)
                     end
                     if body.Parent then body:Destroy() end
 
@@ -526,10 +559,8 @@ function Spin.create(dependencies)
                         finalTargetPos = startPos:Lerp(ascentTargetPos, easedUp)
                         local spinSpeed = targetSpinSpeed
                         yaw += spinSpeed * dt
-                        root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                        root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
                         applyHelicopterCFrame(root, finalTargetPos, yaw, prepTargetCF.LookVector)
-                        task.wait()
+                        task.wait(helicopterFrameInterval)
                     end
 
                     local routeIndex = nearestRouteIndex
@@ -554,6 +585,8 @@ function Spin.create(dependencies)
                         local segmentDuration = math.clamp((nextPos - routePosition).Magnitude / 26, 0.9, 3.4)
                         local segmentStart = tick()
                         local segmentOrigin = routePosition
+                        local travelDir = Vector3.new(nextPos.X - segmentOrigin.X, 0, nextPos.Z - segmentOrigin.Z)
+                        travelDir = travelDir.Magnitude < 0.001 and Vector3.new(0, 0, -1) or travelDir.Unit
                         while tick() - segmentStart < segmentDuration and character.Parent and root.Parent
                             and settings.helicopterEnabled and tick() - routeFlightStart < flightDuration do
                             if pendingHelicopterRaisedAmount > 0 then break end
@@ -565,22 +598,14 @@ function Spin.create(dependencies)
                             local segmentPos = segmentOrigin:Lerp(nextPos, smoothP)
                             local bob = math.sin((now - routeFlightStart) * 1.4) * 1.2
                             finalTargetPos = Vector3.new(segmentPos.X, segmentPos.Y + bob, segmentPos.Z)
-                            local travelDir = Vector3.new(nextPos.X - segmentOrigin.X, 0, nextPos.Z - segmentOrigin.Z)
-                            if travelDir.Magnitude < 0.001 then
-                                travelDir = Vector3.new(0, 0, -1)
-                            else
-                                travelDir = travelDir.Unit
-                            end
                             yaw += targetSpinSpeed * dt
-                            root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                            root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
                             applyHelicopterCFrame(root, finalTargetPos, yaw, travelDir)
-                            task.wait()
+                            task.wait(helicopterFrameInterval)
                         end
                         routePosition = nextPos
                         routeIndex = nextIndex
                         if not cruiseAnnounced then
-                            sendChatMessage("Cruising the plaza...")
+                            sendHelicopterChat("Cruising the plaza...")
                             cruiseAnnounced = true
                         end
                     end
@@ -596,6 +621,8 @@ function Spin.create(dependencies)
                     local returnDistance = (returnCruisePos - returnOrigin).Magnitude
                     local returnDuration = math.clamp(returnDistance / 30, 1.1, 4.2)
                     local returnStart = tick()
+                    local returnDir = Vector3.new(returnCruisePos.X - returnOrigin.X, 0, returnCruisePos.Z - returnOrigin.Z)
+                    returnDir = returnDir.Magnitude < 0.001 and landingTargetCF.LookVector or returnDir.Unit
                     while tick() - returnStart < returnDuration and character.Parent and root.Parent and settings.helicopterEnabled do
                         local now = tick()
                         local dt = now - lastFrameTick
@@ -603,17 +630,9 @@ function Spin.create(dependencies)
                         local p = math.clamp((now - returnStart) / returnDuration, 0, 1)
                         local smoothP = p * p * (3 - (2 * p))
                         finalTargetPos = returnOrigin:Lerp(returnCruisePos, smoothP)
-                        local travelDir = Vector3.new(returnCruisePos.X - returnOrigin.X, 0, returnCruisePos.Z - returnOrigin.Z)
-                        if travelDir.Magnitude < 0.001 then
-                            travelDir = landingTargetCF.LookVector
-                        else
-                            travelDir = travelDir.Unit
-                        end
                         yaw += targetSpinSpeed * dt
-                        root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                        root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-                        applyHelicopterCFrame(root, finalTargetPos, yaw, travelDir)
-                        task.wait()
+                        applyHelicopterCFrame(root, finalTargetPos, yaw, returnDir)
+                        task.wait(helicopterFrameInterval)
                     end
                     finalTargetPos = returnCruisePos
 
@@ -629,13 +648,13 @@ function Spin.create(dependencies)
                         finalTargetPos = descentOrigin:Lerp(landingPos, smoothP)
                         local spinSpeed = targetSpinSpeed + ((baseIdleSpeed - targetSpinSpeed) * smoothP)
                         yaw += spinSpeed * dt
-                        root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                        root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
                         applyHelicopterCFrame(root, finalTargetPos, yaw, landingTargetCF.LookVector)
-                        task.wait()
+                        task.wait(helicopterFrameInterval)
                     end
                     if settings.helicopterEnabled and root.Parent then
                         root.CFrame = landingTargetCF
+                        root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                        root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
                     end
                     restoreAnimateScript()
                 end)
@@ -729,6 +748,7 @@ function Spin.create(dependencies)
         else
             accumulatedSpinY = tonumber(spinPart.AngularVelocity.Y) or accumulatedSpinY
         end
+        if settings.helicopterEnabled then pauseMainSpin(root) end
     end
 
     local function applyDonationSpin(delta)
