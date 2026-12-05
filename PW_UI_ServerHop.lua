@@ -51,7 +51,7 @@ function Module.create(context)
                 label.Parent = frame
 
                 local timeBox = Instance.new("TextBox")
-                timeBox.Size = UDim2.new(0,100,0,24)
+                timeBox.Size = UDim2.new(0,150,0,24)
                 timeBox.Position = UDim2.new(0,220,0,8)
                 timeBox.Text = tostring(state.serverStayTime)
                 timeBox.Parent = frame
@@ -72,7 +72,7 @@ function Module.create(context)
                 rangeLabel.Parent = frame
 
                 local rangeBox = Instance.new("TextBox")
-                rangeBox.Size = UDim2.new(0,160,0,28)
+                rangeBox.Size = UDim2.new(0,150,0,28)
                 rangeBox.Position = UDim2.new(0,220,0,44)
                 rangeBox.Text = state.hopRangeText or "1-23"
                 rangeBox.PlaceholderText = "N minimum or MIN-MAX"
@@ -164,8 +164,8 @@ function Module.create(context)
                 popLabel.Parent = frame
 
                 local popToggle = Instance.new("TextButton")
-                popToggle.Size = UDim2.new(0,60,0,20)
-                popToggle.Position = UDim2.new(0,220,0,228)
+                popToggle.Size = UDim2.new(0,150,0,24)
+                popToggle.Position = UDim2.new(0,220,0,226)
                 popToggle.Text = SETTINGS.populationHopper and "ON" or "OFF"
                 popToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
                 popToggle.TextColor3 = Color3.fromRGB(255,255,255)
@@ -182,8 +182,8 @@ function Module.create(context)
                 thresholdLabel.Parent = frame
 
                 local thresholdBox = Instance.new("TextBox")
-                thresholdBox.Size = UDim2.new(0,80,0,20)
-                thresholdBox.Position = UDim2.new(0,220,0,258)
+                thresholdBox.Size = UDim2.new(0,150,0,24)
+                thresholdBox.Position = UDim2.new(0,220,0,256)
                 thresholdBox.Text = tostring(SETTINGS.populationThreshold or 17)
                 thresholdBox.ClearTextOnFocus = false
                 thresholdBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
@@ -278,7 +278,7 @@ function Module.create(context)
 
                 local autoLabel = Instance.new("TextLabel")
                 autoLabel.Size = UDim2.new(0,120,0,20)
-                autoLabel.Position = UDim2.new(0,10,0,160)
+                autoLabel.Position = UDim2.new(0,10,0,162)
                 autoLabel.Text = "Auto Server Hop"
                 autoLabel.BackgroundTransparency = 1
                 autoLabel.TextColor3 = Color3.new(1,1,1)
@@ -354,8 +354,8 @@ function Module.create(context)
                 staffLabel.Parent = frame
 
                 local staffToggle = Instance.new("TextButton")
-                staffToggle.Size = UDim2.new(0,60,0,20)
-                staffToggle.Position = UDim2.new(0,140,0,194)
+                staffToggle.Size = UDim2.new(0,150,0,24)
+                staffToggle.Position = UDim2.new(0,220,0,192)
                 staffToggle.Text = SETTINGS.staffHop and "ON" or "OFF"
                 staffToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
                 staffToggle.TextColor3 = Color3.fromRGB(255,255,255)
@@ -378,8 +378,8 @@ function Module.create(context)
                 friendHopLabel.Parent = frame
 
                 local friendHopToggle = Instance.new("TextButton")
-                friendHopToggle.Size = UDim2.new(0,60,0,20)
-                friendHopToggle.Position = UDim2.new(0,140,0,292)
+                friendHopToggle.Size = UDim2.new(0,150,0,24)
+                friendHopToggle.Position = UDim2.new(0,220,0,290)
                 friendHopToggle.Text = SETTINGS.friendHop and "ON" or "OFF"
                 friendHopToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
                 friendHopToggle.TextColor3 = Color3.fromRGB(255,255,255)
