@@ -1887,8 +1887,8 @@ function UI.create(dependencies)
                                 end)
                             end
                         end
-                    end)
-                end
+                    end
+                end)
             end
 
             local uiState = { serverStayTime = serverStayTime, hopRangeText = hopRangeText, autoServerHopEnabled = autoServerHopEnabled, autoServerHopTask = autoServerHopTask, manualHopTask = manualHopTask }
