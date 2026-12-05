@@ -29,6 +29,7 @@ function UI.create(dependencies)
     local simulateTouchTapPulse = assert(dependencies.simulateTouchTapPulse, "touch pulse function is required")
     local startDonationMonitor = assert(dependencies.startDonationMonitor, "donation monitor starter is required")
     local stopDonationMonitor = assert(dependencies.stopDonationMonitor, "donation monitor stop function is required")
+    local clearDonationJumps = assert(dependencies.clearDonationJumps, "donation jump queue clearer is required")
     local ServerHopUIModule = assert(dependencies.ServerHopUIModule, "Server Hop UI module is required")
     local WebhookUIModule = assert(dependencies.WebhookUIModule, "Webhook UI module is required")
 
@@ -163,6 +164,7 @@ function UI.create(dependencies)
                     end
                     if cfg.antiAfk ~= nil then SETTINGS.antiAfk = cfg.antiAfk end
                     if cfg.anonymousMode ~= nil then SETTINGS.anonymousMode = cfg.anonymousMode == true end
+                    if cfg.disableDonoEffects ~= nil then SETTINGS.disableDonoEffects = cfg.disableDonoEffects == true end
                     if cfg.donationEmoteEnabled ~= nil then SETTINGS.donationEmoteEnabled = cfg.donationEmoteEnabled == true end
                     if cfg.touchPreventAFK ~= nil then SETTINGS.touchPreventAFK = cfg.touchPreventAFK end
                     serverStayTime = tonumber(cfg.serverStayTime) or serverStayTime
@@ -172,6 +174,7 @@ function UI.create(dependencies)
                     if cfg.spinSpeedMultiplier ~= nil then SETTINGS.spinSpeedMultiplier = cfg.spinSpeedMultiplier end
                     if cfg.helicopterEnabled ~= nil then SETTINGS.helicopterEnabled = cfg.helicopterEnabled end
                     if cfg.robuxLap ~= nil then SETTINGS.robuxLap = cfg.robuxLap end
+                    if cfg.jumpOnDonation ~= nil then SETTINGS.jumpOnDonation = cfg.jumpOnDonation == true end
                     if cfg.populationHopper ~= nil then SETTINGS.populationHopper = cfg.populationHopper end
                     if cfg.populationThreshold ~= nil then SETTINGS.populationThreshold = cfg.populationThreshold end
                     if cfg.goalBarEnabled ~= nil then SETTINGS.goalBarEnabled = cfg.goalBarEnabled end
@@ -198,7 +201,24 @@ function UI.create(dependencies)
                 end
             end)
 
+            local function setDonationEventsEnabled(enabled)
+                local event = ReplicatedStorage:FindFirstChild("ChangeSettings") or ReplicatedStorage:WaitForChild("ChangeSettings", 5)
+                if not event or not event:IsA("RemoteEvent") then
+                    return false, "The game's ChangeSettings remote is unavailable."
+                end
+                local sent, sendError = pcall(function()
+                    event:FireServer("donationEvents", enabled == true)
+                end)
+                if not sent then return false, tostring(sendError) end
+                return true
+            end
             LoadSettings()
+            if SETTINGS.disableDonoEffects then
+                task.defer(function()
+                    local applied, applyError = setDonationEventsEnabled(false)
+                    if not applied then warn("[PLS WAIT] Could not restore Disable Dono Effects:", applyError) end
+                end)
+            end
             if SETTINGS.anonymousMode then
                 task.defer(function()
                     local applied, applyError = setAnonymousModeEnabled(true)
@@ -1335,7 +1355,7 @@ function UI.create(dependencies)
                 content.Position = UDim2.new(0, 6, 0, 6)
                 content.BackgroundTransparency = 1
                 content.ScrollBarThickness = 8
-                content.CanvasSize = UDim2.new(0,0,0,320)
+                content.CanvasSize = UDim2.new(0,0,0,390)
                 content.Parent = rootFrame
                 local frame = content
                 local extraContent = Instance.new("ScrollingFrame")
@@ -1344,7 +1364,7 @@ function UI.create(dependencies)
                 extraContent.Position = UDim2.new(0, 6, 0, 6)
                 extraContent.BackgroundTransparency = 1
                 extraContent.ScrollBarThickness = 8
-                extraContent.CanvasSize = UDim2.new(0, 0, 0, 300)
+                extraContent.CanvasSize = UDim2.new(0, 0, 0, 380)
                 extraContent.Parent = tabFrames.Extra
 
                 local extraTitle = Instance.new("TextLabel")
@@ -1449,7 +1469,7 @@ function UI.create(dependencies)
                     pcall(SaveSettings)
                     if SETTINGS.helicopterEnabled then
                         startDonationMonitor()
-                    elseif not SETTINGS.webhookToggle and not SETTINGS.spinSet and not SETTINGS.robuxLap then
+                    elseif not SETTINGS.webhookToggle and not SETTINGS.spinSet and not SETTINGS.robuxLap and not SETTINGS.jumpOnDonation then
                         stopDonationMonitor()
                     end
                 end)
@@ -1474,7 +1494,7 @@ function UI.create(dependencies)
                     SETTINGS.robuxLap = not SETTINGS.robuxLap
                     lapToggle.Text = SETTINGS.robuxLap and "ON" or "OFF"
                     lapToggle.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-                    if SETTINGS.robuxLap or SETTINGS.webhookToggle or SETTINGS.spinSet or SETTINGS.helicopterEnabled then
+                    if SETTINGS.robuxLap or SETTINGS.webhookToggle or SETTINGS.spinSet or SETTINGS.helicopterEnabled or SETTINGS.jumpOnDonation then
                         startDonationMonitor()
                     else
                         stopDonationMonitor()
@@ -1726,7 +1746,7 @@ function UI.create(dependencies)
                                 end
                             end
                         end
-                        if not SETTINGS.webhookToggle and not SETTINGS.helicopterEnabled and not SETTINGS.robuxLap then
+                        if not SETTINGS.webhookToggle and not SETTINGS.helicopterEnabled and not SETTINGS.robuxLap and not SETTINGS.jumpOnDonation then
                             stopDonationMonitor()
                         end
                     else
@@ -1768,6 +1788,42 @@ function UI.create(dependencies)
                     else
                         speedBox.Text = tostring(SETTINGS.spinSpeedMultiplier or 1)
                     end
+                end)
+
+                local jumpLabel = Instance.new("TextLabel")
+                jumpLabel.Size = UDim2.new(0, 125, 0, 30)
+                jumpLabel.Position = UDim2.new(0, 10, 0, 314)
+                jumpLabel.Text = "Jump On Donation"
+                jumpLabel.BackgroundTransparency = 1
+                jumpLabel.Parent = frame
+                styleFeatureLabel(jumpLabel)
+                jumpLabel.TextSize = 15
+                jumpLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+                local jumpToggle = Instance.new("TextButton")
+                jumpToggle.Size = UDim2.new(0, 60, 0, 24)
+                jumpToggle.Position = UDim2.new(0, 140, 0, 317)
+                jumpToggle.Text = SETTINGS.jumpOnDonation and "ON" or "OFF"
+                jumpToggle.Parent = frame
+                local jumpCorner = Instance.new("UICorner")
+                jumpCorner.Parent = jumpToggle
+                styleButton(jumpToggle)
+                local jumpHint = addFeatureHint(frame, "1R$ = 1 jump; each jump adds +1 Jump Power.", 10, 351, 355)
+                jumpHint.TextSize = 12
+
+                jumpToggle.MouseButton1Click:Connect(function()
+                    SETTINGS.jumpOnDonation = not SETTINGS.jumpOnDonation
+                    jumpToggle.Text = SETTINGS.jumpOnDonation and "ON" or "OFF"
+                    if SETTINGS.jumpOnDonation then
+                        startDonationMonitor()
+                    else
+                        clearDonationJumps()
+                        if not SETTINGS.webhookToggle and not SETTINGS.spinSet
+                            and not SETTINGS.helicopterEnabled and not SETTINGS.robuxLap then
+                            stopDonationMonitor()
+                        end
+                    end
+                    pcall(SaveSettings)
                 end)
 
                 local fpsLimitLabel = Instance.new("TextLabel")
@@ -1958,6 +2014,33 @@ function UI.create(dependencies)
                         end
                         task.wait(5)
                     end
+                end)
+                local donoEffectsLabel = Instance.new("TextLabel")
+                donoEffectsLabel.Size = UDim2.new(0, 200, 0, 24)
+                donoEffectsLabel.Position = UDim2.new(0, 10, 0, 296)
+                donoEffectsLabel.Text = "Disable Dono Effects"
+                donoEffectsLabel.BackgroundTransparency = 1
+                donoEffectsLabel.Parent = extraContent
+                styleFeatureLabel(donoEffectsLabel)
+
+                local donoEffectsToggle = Instance.new("TextButton")
+                donoEffectsToggle.Size = UDim2.new(0, 100, 0, 24)
+                donoEffectsToggle.Position = UDim2.new(0, 220, 0, 296)
+                donoEffectsToggle.Text = SETTINGS.disableDonoEffects and "ON" or "OFF"
+                donoEffectsToggle.Parent = extraContent
+                styleButton(donoEffectsToggle)
+                addFeatureHint(extraContent, "Turns off global donation effects through the game's setting.", 10, 326, 330)
+                donoEffectsToggle.MouseButton1Click:Connect(function()
+                    local requested = not (SETTINGS.disableDonoEffects == true)
+                    local applied, applyError = setDonationEventsEnabled(not requested)
+                    if not applied then
+                        notify("Disable Dono Effects", tostring(applyError), 5)
+                        return
+                    end
+                    SETTINGS.disableDonoEffects = requested
+                    donoEffectsToggle.Text = requested and "ON" or "OFF"
+                    pcall(SaveSettings)
+                    notify("Disable Dono Effects", requested and "Donation effects disabled." or "Donation effects enabled.", 4)
                 end)
                 addFeatureHint(frame, "Prevents idle disconnection.", 210, 13, 190)
                 addFeatureHint(frame, "Keeps activity input running.", 210, 45, 190)
@@ -2171,7 +2254,7 @@ function UI.create(dependencies)
 
             -- Fade-in removed: UI elements appear immediately (user requested no fade)
 
-            if SETTINGS.webhookToggle or SETTINGS.spinSet or SETTINGS.helicopterEnabled or SETTINGS.robuxLap then
+            if SETTINGS.webhookToggle or SETTINGS.spinSet or SETTINGS.helicopterEnabled or SETTINGS.robuxLap or SETTINGS.jumpOnDonation then
                 startDonationMonitor()
             end
             local pendingServerHopWebhook = SETTINGS.pendingServerHopWebhook
