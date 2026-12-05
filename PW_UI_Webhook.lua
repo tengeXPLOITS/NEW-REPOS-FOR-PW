@@ -54,7 +54,7 @@ function Module.create(context)
                     whToggle.Text = SETTINGS.webhookToggle and "ON" or "OFF"
                     if SETTINGS.webhookToggle then
                         startDonationMonitor()
-                    elseif not SETTINGS.spinSet and not SETTINGS.helicopterEnabled and not SETTINGS.robuxLap then
+                    elseif not SETTINGS.spinSet and not SETTINGS.helicopterEnabled and not SETTINGS.robuxLap and not SETTINGS.jumpOnDonation then
                         stopDonationMonitor()
                     end
                     pcall(SaveSettings)
@@ -381,49 +381,7 @@ function Module.create(context)
                     end)
                     notify("Donation Test", "Test donation event sent.", 4)
                 end)
-                -- Open the game's gifting flow so its wallet prompt creates and confirms the transaction.
-                local giftButton = Instance.new("TextButton")
-                giftButton.Name = "OpenGiftRobux"
-                giftButton.Size = UDim2.new(0, 330, 0, 30)
-                giftButton.Position = UDim2.new(0, 10, 0, 292)
-                giftButton.Text = "🎁 Gift Robux to Player"
-                giftButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-                giftButton.Parent = frame
-                styleButton(giftButton)
 
-                local giftHint = Instance.new("TextLabel")
-                giftHint.Name = "GiftRobuxHint"
-                giftHint.Size = UDim2.new(0, 340, 0, 32)
-                giftHint.Position = UDim2.new(0, 10, 0, 326)
-                giftHint.BackgroundTransparency = 1
-                giftHint.Text = "Choose the player and gift in the game's screen, then confirm in the wallet prompt."
-                giftHint.TextSize = 11
-                giftHint.TextWrapped = true
-                giftHint.TextXAlignment = Enum.TextXAlignment.Left
-                giftHint.Parent = frame
-
-                giftButton.MouseButton1Click:Connect(function()
-                    local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-                    local mainGui = playerGui and playerGui:FindFirstChild("Main")
-                    local folder = mainGui and mainGui:FindFirstChild("Folder")
-                    local giftGui = folder and folder:FindFirstChild("Gift")
-                    local giftScript = giftGui and giftGui:FindFirstChild("GiftGuiScript")
-                    if not giftScript or not giftScript:IsA("LocalScript") then
-                        notify("Gift Robux", "The game's Gift screen is unavailable.", 5)
-                        return
-                    end
-                    if mainGui:IsA("LayerCollector") then mainGui.Enabled = true end
-                    if folder:IsA("GuiObject") then folder.Visible = true end
-                    if giftGui:IsA("GuiObject") then
-                        giftGui.Visible = true
-                    elseif giftGui:IsA("LayerCollector") then
-                        giftGui.Enabled = true
-                    else
-                        notify("Gift Robux", "The Gift container is not a visible GUI.", 5)
-                        return
-                    end
-                    notify("Gift Robux", "Select a player and gift in the game's Gift screen.", 5)
-                end)
 
 
             end
