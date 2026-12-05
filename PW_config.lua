@@ -10,6 +10,7 @@ function Config.initializeSettings(settings, touchEnabled, defaultBoothText)
     if settings.autoUpdateBoothText == nil then settings.autoUpdateBoothText = true end
     settings.antiAfk = settings.antiAfk or false
     settings.anonymousMode = settings.anonymousMode == true
+    settings.disableDonoEffects = settings.disableDonoEffects == true
     settings.serverStayTime = settings.serverStayTime or 30
     local boothPositionPreference = tostring(settings.boothPositionPreference or "front"):lower()
     if boothPositionPreference ~= "front" and boothPositionPreference ~= "left" and boothPositionPreference ~= "right" then boothPositionPreference = "front" end
@@ -31,6 +32,7 @@ function Config.initializeSettings(settings, touchEnabled, defaultBoothText)
     settings.spinSpeedMultiplier = settings.spinSpeedMultiplier or 1
     settings.helicopterEnabled = settings.helicopterEnabled or false
     settings.robuxLap = settings.robuxLap or false
+    settings.jumpOnDonation = settings.jumpOnDonation == true
     settings.goalBarEnabled = settings.goalBarEnabled or false
     settings.goalBarTarget = tonumber(settings.goalBarTarget) or 40000
     settings.chatAutoThankYou = settings.chatAutoThankYou or false
@@ -69,6 +71,7 @@ function Config.create(dependencies)
             autoUpdateBoothText = settings.autoUpdateBoothText,
             antiAfk = settings.antiAfk,
             anonymousMode = settings.anonymousMode == true,
+            disableDonoEffects = settings.disableDonoEffects == true,
             touchPreventAFK = settings.touchPreventAFK,
             persistToggles = settings.persistToggles,
             spinOnDonation = settings.spinSet,
@@ -76,6 +79,7 @@ function Config.create(dependencies)
             spinSpeedMultiplier = settings.spinSpeedMultiplier,
             helicopterEnabled = settings.helicopterEnabled,
             robuxLap = settings.robuxLap,
+            jumpOnDonation = settings.jumpOnDonation == true,
             populationHopper = settings.populationHopper,
             populationThreshold = settings.populationThreshold,
             autoHopSearchSource = settings.autoHopSearchSource,
@@ -158,6 +162,7 @@ function Config.create(dependencies)
         end
         if decoded.antiAfk ~= nil then settings.antiAfk = decoded.antiAfk end
         if decoded.anonymousMode ~= nil then settings.anonymousMode = decoded.anonymousMode == true end
+        if decoded.disableDonoEffects ~= nil then settings.disableDonoEffects = decoded.disableDonoEffects == true end
         if decoded.touchPreventAFK ~= nil then settings.touchPreventAFK = decoded.touchPreventAFK end
         if decoded.persistToggles ~= nil then settings.persistToggles = decoded.persistToggles end
         if decoded.spinSet ~= nil then
@@ -171,6 +176,7 @@ function Config.create(dependencies)
         if decoded.spinSpeedMultiplier ~= nil then settings.spinSpeedMultiplier = decoded.spinSpeedMultiplier end
         if decoded.helicopterEnabled ~= nil then settings.helicopterEnabled = decoded.helicopterEnabled end
         if decoded.robuxLap ~= nil then settings.robuxLap = decoded.robuxLap end
+        if decoded.jumpOnDonation ~= nil then settings.jumpOnDonation = decoded.jumpOnDonation == true end
         if decoded.populationHopper ~= nil then settings.populationHopper = decoded.populationHopper end
         if decoded.autoHopSearchSource ~= nil then
             settings.autoHopSearchSource = decoded.autoHopSearchSource == "ingame" and "ingame" or "roblox"
