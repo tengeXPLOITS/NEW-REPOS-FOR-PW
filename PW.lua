@@ -1069,6 +1069,7 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
                     populationThreshold = SETTINGS.populationThreshold,
                     goalBarEnabled = SETTINGS.goalBarEnabled,
                     goalBarTarget = SETTINGS.goalBarTarget,
+                    goalBarColor = SETTINGS.goalBarColor,
                     emoteId = SETTINGS.emoteId,
                     emotePlaying = SETTINGS.emotePlaying and true or false,
                     autoServerHop = SETTINGS.autoServerHop,
