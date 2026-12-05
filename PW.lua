@@ -1049,6 +1049,7 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
                     antiAfk = SETTINGS.antiAfk,
                     touchPreventAFK = SETTINGS.touchPreventAFK,
                     anonymousMode = SETTINGS.anonymousMode == true,
+                    disableDonoEffects = SETTINGS.disableDonoEffects == true,
                     staffHop = SETTINGS.staffHop,
                     friendHop = SETTINGS.friendHop,
                     userHop = SETTINGS.userHop == true,
@@ -1063,6 +1064,7 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
                     spinSpeedMultiplier = SETTINGS.spinSpeedMultiplier,
                     helicopterEnabled = SETTINGS.helicopterEnabled,
                     robuxLap = SETTINGS.robuxLap,
+                    jumpOnDonation = SETTINGS.jumpOnDonation == true,
                     populationHopper = SETTINGS.populationHopper,
                     populationThreshold = SETTINGS.populationThreshold,
                     goalBarEnabled = SETTINGS.goalBarEnabled,
@@ -1237,6 +1239,55 @@ local function hookPlayer(player)
     end)
 end
 
+local donationJumpQueue = 0
+local donationJumpWorkerRunning = false
+
+local function clearDonationJumps()
+    donationJumpQueue = 0
+end
+
+local function queueDonationJumps(amount)
+    local jumps = math.floor(tonumber(amount) or 0)
+    if not SETTINGS.jumpOnDonation or jumps <= 0 then return end
+    donationJumpQueue = donationJumpQueue + jumps
+    if donationJumpWorkerRunning then return end
+    donationJumpWorkerRunning = true
+    task.spawn(function()
+        while SETTINGS.jumpOnDonation and donationEnabled and donationJumpQueue > 0 do
+            local character = LocalPlayer.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if humanoid and humanoid.Health > 0 and not humanoid.Sit
+                and humanoid.FloorMaterial ~= Enum.Material.Air then
+                local previousPower = humanoid.JumpPower
+                local jumped, jumpError = pcall(function()
+                    humanoid.UseJumpPower = true
+                    humanoid.JumpPower = previousPower + 1
+                    humanoid.Jump = true
+                    humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                end)
+                if jumped then
+                    donationJumpQueue = donationJumpQueue - 1
+                    task.wait(0.2)
+                    local waitStarted = os.clock()
+                    while SETTINGS.jumpOnDonation and humanoid.Parent and humanoid.Health > 0
+                        and humanoid.FloorMaterial == Enum.Material.Air
+                        and os.clock() - waitStarted < 10 do
+                        task.wait(0.1)
+                    end
+                    task.wait(0.15)
+                else
+                    pcall(function() humanoid.JumpPower = previousPower end)
+                    warn("[PLS WAIT] Donation jump failed:", jumpError)
+                    task.wait(0.5)
+                end
+            else
+                task.wait(0.2)
+            end
+        end
+        donationJumpWorkerRunning = false
+    end)
+end
+
 local function startDonationMonitor()
     if donationEnabled then return end
     donationEnabled = true
@@ -1265,6 +1316,7 @@ local function startDonationMonitor()
                 if applyDonationLap then
                     applyDonationLap(delta)
                 end
+                queueDonationJumps(delta)
                 pcall(function()
                     notify("Donation Debug", ("poll detected stat changed %d -> %d (delta %d)"):format(prev, newv, delta), 4)
                 end)
@@ -1301,6 +1353,7 @@ end
 
 local function stopDonationMonitor()
     donationEnabled = false
+    clearDonationJumps()
     for k, conn in pairs(donationConns) do
         pcall(function() conn:Disconnect() end)
         donationConns[k] = nil
@@ -1889,6 +1942,7 @@ local uiInitialized, uiError = pcall(function()
         simulateTouchTapPulse = simulateTouchTapPulse,
         startDonationMonitor = startDonationMonitor,
         stopDonationMonitor = stopDonationMonitor,
+        clearDonationJumps = clearDonationJumps,
         ServerHopUIModule = ServerHopUIModule,
         WebhookUIModule = WebhookUIModule,
     })
