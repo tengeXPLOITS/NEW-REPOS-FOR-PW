@@ -29,6 +29,8 @@ function UI.create(dependencies)
     local simulateTouchTapPulse = assert(dependencies.simulateTouchTapPulse, "touch pulse function is required")
     local startDonationMonitor = assert(dependencies.startDonationMonitor, "donation monitor starter is required")
     local stopDonationMonitor = assert(dependencies.stopDonationMonitor, "donation monitor stop function is required")
+    local ServerHopUIModule = assert(dependencies.ServerHopUIModule, "Server Hop UI module is required")
+    local WebhookUIModule = assert(dependencies.WebhookUIModule, "Webhook UI module is required")
 
     do
         local ok, playerGui = pcall(function()
@@ -151,10 +153,6 @@ function UI.create(dependencies)
                     if cfg.fpsLimit ~= nil then SETTINGS.fpsLimit = cfg.fpsLimit end
                     if cfg.boothPositionPreference ~= nil then SETTINGS.boothPositionPreference = cfg.boothPositionPreference end
                     if cfg.gamepassId ~= nil then SETTINGS.gamepassId = tostring(cfg.gamepassId) end
-                    if cfg.donatePassId ~= nil then SETTINGS.donatePassId = tostring(cfg.donatePassId) end
-                    if cfg.donateAmount ~= nil then SETTINGS.donateAmount = math.clamp(math.floor(tonumber(cfg.donateAmount) or SETTINGS.donateAmount), 1, 10000) end
-                    if cfg.donateTargetUsername ~= nil then SETTINGS.donateTargetUsername = tostring(cfg.donateTargetUsername) end
-                    if cfg.autoDonateEnabled ~= nil then SETTINGS.autoDonateEnabled = cfg.autoDonateEnabled == true end
                     if cfg.claimPrice ~= nil then SETTINGS.claimPrice = tostring(cfg.claimPrice) end
                     if cfg.autoClaimPendingRobux ~= nil then SETTINGS.autoClaimPendingRobux = cfg.autoClaimPendingRobux end
                     if cfg.autoClaimDailyRewards ~= nil then SETTINGS.autoClaimDailyRewards = cfg.autoClaimDailyRewards == true end
@@ -320,57 +318,124 @@ function UI.create(dependencies)
 
             local hopStatusBox = Instance.new("Frame")
             hopStatusBox.Name = "ServerHopStatusBox"
-            hopStatusBox.Size = UDim2.new(0, 340, 0, 68)
+            hopStatusBox.Size = UDim2.new(0, 360, 0, 78)
             hopStatusBox.Position = UDim2.new(1, -14, 1, -14)
             hopStatusBox.AnchorPoint = Vector2.new(1, 1)
-            hopStatusBox.BackgroundColor3 = Color3.fromRGB(24, 28, 36)
+            hopStatusBox.BackgroundColor3 = Color3.fromRGB(24, 31, 42)
+            hopStatusBox.BackgroundTransparency = 1
             hopStatusBox.BorderSizePixel = 0
             hopStatusBox.Visible = false
             hopStatusBox.ZIndex = 20
             hopStatusBox.Parent = screen
+            local hopStatusGradient = Instance.new("UIGradient")
+            hopStatusGradient.Color = ColorSequence.new(Color3.fromRGB(28, 40, 52), Color3.fromRGB(17, 22, 31))
+            hopStatusGradient.Rotation = 0
+            hopStatusGradient.Parent = hopStatusBox
             local hopStatusCorner = Instance.new("UICorner")
             hopStatusCorner.CornerRadius = UDim.new(0, 10)
             hopStatusCorner.Parent = hopStatusBox
             local hopStatusStroke = Instance.new("UIStroke")
-            hopStatusStroke.Color = Color3.fromRGB(67, 76, 91)
+            hopStatusStroke.Color = Color3.fromRGB(75, 196, 157)
+            hopStatusStroke.Transparency = 1
             hopStatusStroke.Thickness = 1
             hopStatusStroke.Parent = hopStatusBox
+            local hopStatusAccent = Instance.new("Frame")
+            hopStatusAccent.Size = UDim2.new(0, 4, 1, -20)
+            hopStatusAccent.Position = UDim2.new(0, 7, 0, 10)
+            hopStatusAccent.BackgroundColor3 = Color3.fromRGB(91, 224, 177)
+            hopStatusAccent.BackgroundTransparency = 1
+            hopStatusAccent.BorderSizePixel = 0
+            hopStatusAccent.ZIndex = 21
+            hopStatusAccent.Parent = hopStatusBox
+            local hopStatusAccentCorner = Instance.new("UICorner")
+            hopStatusAccentCorner.CornerRadius = UDim.new(1, 0)
+            hopStatusAccentCorner.Parent = hopStatusAccent
             local hopStatusTitle = Instance.new("TextLabel")
-            hopStatusTitle.Size = UDim2.new(1, -18, 0, 20)
-            hopStatusTitle.Position = UDim2.new(0, 9, 0, 6)
+            hopStatusTitle.Size = UDim2.new(1, -26, 0, 20)
+            hopStatusTitle.Position = UDim2.new(0, 16, 0, 7)
             hopStatusTitle.BackgroundTransparency = 1
-            hopStatusTitle.Font = Enum.Font.GothamBold
-            hopStatusTitle.Text = "SERVER HOP RETRIER 🩷"
-            hopStatusTitle.TextColor3 = Color3.new(1, 1, 1)
+            hopStatusTitle.Font = Enum.Font.BuilderSansBold
+            hopStatusTitle.Text = "SERVER HOP RETRIER"
+            hopStatusTitle.TextColor3 = Color3.fromRGB(155, 245, 207)
+            hopStatusTitle.TextTransparency = 1
             hopStatusTitle.TextSize = 13
             hopStatusTitle.TextXAlignment = Enum.TextXAlignment.Left
             hopStatusTitle.ZIndex = 21
             hopStatusTitle.Parent = hopStatusBox
             local hopStatusText = Instance.new("TextLabel")
-            hopStatusText.Size = UDim2.new(1, -18, 0, 32)
-            hopStatusText.Position = UDim2.new(0, 9, 0, 28)
+            hopStatusText.Size = UDim2.new(1, -26, 0, 42)
+            hopStatusText.Position = UDim2.new(0, 16, 0, 29)
             hopStatusText.BackgroundTransparency = 1
             hopStatusText.Font = Enum.Font.GothamMedium
             hopStatusText.Text = "Searching for servers..."
-            hopStatusText.TextColor3 = Color3.fromRGB(226, 231, 239)
-            hopStatusText.TextSize = 12
+            hopStatusText.TextColor3 = Color3.fromRGB(226, 235, 242)
+            hopStatusText.TextTransparency = 1
+            hopStatusText.TextSize = 11
             hopStatusText.TextWrapped = true
             hopStatusText.TextXAlignment = Enum.TextXAlignment.Left
+            hopStatusText.TextYAlignment = Enum.TextYAlignment.Top
             hopStatusText.ZIndex = 21
             hopStatusText.Parent = hopStatusBox
+            local hopStatusShown = false
+            local hopStatusTransitionId = 0
+            local hopStatusTweens = {}
+            local hopStatusTargetPosition = UDim2.new(1, -14, 1, -14)
+            local hopStatusHiddenPosition = UDim2.new(1, 16, 1, -14)
+            local function setHopStatusShown(shouldShow)
+                if shouldShow == hopStatusShown then return end
+                hopStatusShown = shouldShow
+                hopStatusTransitionId += 1
+                local transitionId = hopStatusTransitionId
+                for _, tween in ipairs(hopStatusTweens) do pcall(function() tween:Cancel() end) end
+                hopStatusTweens = {}
+                local wasVisible = hopStatusBox.Visible
+                if shouldShow then
+                    hopStatusBox.Visible = true
+                    if not wasVisible then
+                        hopStatusBox.Position = hopStatusHiddenPosition
+                        hopStatusBox.BackgroundTransparency = 1
+                        hopStatusStroke.Transparency = 1
+                        hopStatusAccent.BackgroundTransparency = 1
+                        hopStatusTitle.TextTransparency = 1
+                        hopStatusText.TextTransparency = 1
+                    end
+                end
+                local direction = shouldShow and Enum.EasingDirection.Out or Enum.EasingDirection.In
+                local info = TweenInfo.new(0.28, Enum.EasingStyle.Quad, direction)
+                local function animate(instance, properties)
+                    local tween = TweenService:Create(instance, info, properties)
+                    table.insert(hopStatusTweens, tween)
+                    tween:Play()
+                    return tween
+                end
+                local panelTween = animate(hopStatusBox, {
+                    Position = shouldShow and hopStatusTargetPosition or hopStatusHiddenPosition,
+                    BackgroundTransparency = shouldShow and 0.04 or 1,
+                })
+                animate(hopStatusStroke, { Transparency = shouldShow and 0.12 or 1 })
+                animate(hopStatusAccent, { BackgroundTransparency = shouldShow and 0 or 1 })
+                animate(hopStatusTitle, { TextTransparency = shouldShow and 0 or 1 })
+                animate(hopStatusText, { TextTransparency = shouldShow and 0 or 1 })
+                if not shouldShow then
+                    panelTween.Completed:Connect(function()
+                        if transitionId == hopStatusTransitionId and not hopStatusShown then
+                            hopStatusBox.Visible = false
+                        end
+                    end)
+                end
+            end
             task.spawn(function()
                 while screen.Parent do
-                    hopStatusBox.Visible = SETTINGS.serverHopActive == true
+                    setHopStatusShown(SETTINGS.serverHopActive == true)
                     local status = tostring(SETTINGS.serverHopStatus or "")
                     if status ~= "" then hopStatusText.Text = status end
                     task.wait(0.15)
                 end
             end)
-
             local activityFrame = Instance.new("Frame")
             activityFrame.Name = "DonationActivityTimer"
             activityFrame.Size = UDim2.new(0, 286, 0, 58)
-            activityFrame.Position = UDim2.new(1, -14, 1, -90)
+            activityFrame.Position = UDim2.new(1, -14, 1, -100)
             activityFrame.AnchorPoint = Vector2.new(1, 1)
             activityFrame.BackgroundColor3 = Color3.fromRGB(25, 93, 59)
             activityFrame.BackgroundTransparency = 1
@@ -535,7 +600,7 @@ function UI.create(dependencies)
             titleLblTop.Size = UDim2.new(1, -56, 0, 36)
             titleLblTop.Position = UDim2.new(0, 14, 0, 0)
             titleLblTop.BackgroundTransparency = 1
-            titleLblTop.Text = "les amo mucho | @p9snn/ nh"
+            titleLblTop.Text = "PLS WAIT 🥳 / 📧 p9sn"
             titleLblTop.Font = Enum.Font.GothamBlack
             titleLblTop.TextSize = 18
             titleLblTop.TextColor3 = Color3.fromRGB(240,240,240)
@@ -1822,993 +1887,89 @@ function UI.create(dependencies)
                                 end)
                             end
                         end
-                    end
-                end)
+                    end)
+                end
             end
 
-            -- Server-Hop tab
-            do
-                local frame = tabFrames.ServerHop
-                local label = Instance.new("TextLabel")
-                label.Size = UDim2.new(0,200,0,20)
-                label.Position = UDim2.new(0,10,0,10)
-                label.Text = "Server Stay Time (minutes)"
-                label.BackgroundTransparency = 1
-                label.TextColor3 = Color3.new(1,1,1)
-                label.Parent = frame
-
-                local timeBox = Instance.new("TextBox")
-                timeBox.Size = UDim2.new(0,100,0,24)
-                timeBox.Position = UDim2.new(0,220,0,8)
-                timeBox.Text = tostring(serverStayTime)
-                timeBox.Parent = frame
-                timeBox.FocusLost:Connect(function(enter)
-                    local n = tonumber(timeBox.Text)
-                    if n and n >= 1 and n <= 180 then serverStayTime = math.floor(n) end
-                    timeBox.Text = tostring(serverStayTime)
-                    if SETTINGS.persistToggles then pcall(SaveSettings) end
-                end)
-
-                local rangeLabel = Instance.new("TextLabel")
-                rangeLabel.Size = UDim2.new(0,140,0,20)
-                rangeLabel.Position = UDim2.new(0,10,0,48)
-                rangeLabel.Text = "Preferred Players"
-                rangeLabel.BackgroundTransparency = 1
-                rangeLabel.TextColor3 = Color3.new(1,1,1)
-                rangeLabel.Parent = frame
-
-                local rangeBox = Instance.new("TextBox")
-                rangeBox.Size = UDim2.new(0,160,0,28)
-                rangeBox.Position = UDim2.new(0,220,0,44)
-                rangeBox.Text = hopRangeText or "1-23"
-                rangeBox.PlaceholderText = "N minimum or MIN-MAX"
-                rangeBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
-                rangeBox.TextColor3 = Color3.fromRGB(255,255,255)
-                local rbCorner = Instance.new("UICorner")
-                rbCorner.Parent = rangeBox
-                rangeBox.Parent = frame
-                rangeBox.FocusLost:Connect(function()
-                    local txt = tostring(rangeBox.Text or "")
-                    local lowered = txt:lower():gsub("%s+", "")
-                    if lowered == "any" or lowered == "" then
-                        hopRangeText = txt
-                        SETTINGS.hopRange = txt
-                        pcall(SaveSettings)
-                        return
-                    end
-                    local mn,mx = parseRange(txt)
-                    if not mn then
-                        notify("Server Hop", "Invalid range format. Use N or MIN-MAX or 'any' e.g. 23 or 11-22", 4)
-                        rangeBox.Text = hopRangeText or "19-22"
-                        return
-                    end
-                    hopRangeText = txt
-                    SETTINGS.hopRange = txt
-                    pcall(SaveSettings)
-                end)
-
-                local function performSelectedSearch(searchSource, button)
-                    local txt = (rangeBox and tostring(rangeBox.Text) or hopRangeText) or ""
-                    local mn, mx = nil, nil
-                    local lowered = (txt or ""):lower():gsub("%s+", "")
-                    if lowered == "any" or lowered == "" then
-                        mn, mx = 1, 24
-                    else
-                        mn, mx = parseRange(txt)
-                        if not mn then
-                            notify("Server Hop", "Invalid hop range (use N, MIN-MAX or 'any').", 4)
-                            return
-                        end
-                    end
-                    hopRangeText = txt
-                    SETTINGS.hopRange = txt
-                    pcall(SaveSettings)
-                    -- Use the shared retry controller so the live status and timeout fallback apply.
-                    pcall(function() button.Active = false; button.Text = "Searching..." end)
-                    manualHopTask = serverHopNow(mn, mx, true, searchSource)
-                end
-
-                local robloxSearchButton = Instance.new("TextButton")
-                robloxSearchButton.Size = UDim2.new(0,180,0,48)
-                robloxSearchButton.Position = UDim2.new(0,10,0,108)
-                robloxSearchButton.Text = "Search Roblox (Fast)"
-                robloxSearchButton.TextWrapped = true
-                robloxSearchButton.TextSize = 11
-                robloxSearchButton.BackgroundColor3 = Color3.fromRGB(90,90,90)
-                robloxSearchButton.TextColor3 = Color3.fromRGB(255,255,255)
-                local robloxSearchCorner = Instance.new("UICorner")
-                robloxSearchCorner.Parent = robloxSearchButton
-                robloxSearchButton.Parent = frame
-                styleButton(robloxSearchButton)
-                robloxSearchButton.MouseButton1Click:Connect(function()
-                    performSelectedSearch("roblox", robloxSearchButton)
-                end)
-
-                local gameListSearchButton = Instance.new("TextButton")
-                gameListSearchButton.Size = UDim2.new(0,180,0,48)
-                gameListSearchButton.Position = UDim2.new(0,198,0,108)
-                gameListSearchButton.Text = "Search In-Game (Slow)"
-                gameListSearchButton.TextWrapped = true
-                gameListSearchButton.TextSize = 10
-                gameListSearchButton.BackgroundColor3 = Color3.fromRGB(90,90,90)
-                gameListSearchButton.TextColor3 = Color3.fromRGB(255,255,255)
-                local gameListSearchCorner = Instance.new("UICorner")
-                gameListSearchCorner.Parent = gameListSearchButton
-                gameListSearchButton.Parent = frame
-                styleButton(gameListSearchButton)
-                gameListSearchButton.MouseButton1Click:Connect(function()
-                    performSelectedSearch("ingame", gameListSearchButton)
-                end)
-
-                -- Population Hopper (background monitor)
-                local popLabel = Instance.new("TextLabel")
-                popLabel.Size = UDim2.new(0,140,0,20)
-                popLabel.Position = UDim2.new(0,10,0,228)
-                popLabel.Text = "Population Hopper"
-                popLabel.BackgroundTransparency = 1
-                popLabel.TextColor3 = Color3.new(1,1,1)
-                popLabel.Parent = frame
-
-                local popToggle = Instance.new("TextButton")
-                popToggle.Size = UDim2.new(0,60,0,20)
-                popToggle.Position = UDim2.new(0,220,0,228)
-                popToggle.Text = SETTINGS.populationHopper and "ON" or "OFF"
-                popToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                popToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                popToggle.Parent = frame
-                local popCorner = Instance.new("UICorner") popCorner.Parent = popToggle
-                styleButton(popToggle)
-
-                local thresholdLabel = Instance.new("TextLabel")
-                thresholdLabel.Size = UDim2.new(0,160,0,20)
-                thresholdLabel.Position = UDim2.new(0,10,0,258)
-                thresholdLabel.Text = "Hop When Below (players)"
-                thresholdLabel.BackgroundTransparency = 1
-                thresholdLabel.TextColor3 = Color3.new(1,1,1)
-                thresholdLabel.Parent = frame
-
-                local thresholdBox = Instance.new("TextBox")
-                thresholdBox.Size = UDim2.new(0,80,0,20)
-                thresholdBox.Position = UDim2.new(0,220,0,258)
-                thresholdBox.Text = tostring(SETTINGS.populationThreshold or 17)
-                thresholdBox.ClearTextOnFocus = false
-                thresholdBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
-                thresholdBox.TextColor3 = Color3.fromRGB(255,255,255)
-                thresholdBox.Parent = frame
-                local thrCorner = Instance.new("UICorner") thrCorner.Parent = thresholdBox
-
-                local populationHopperEnabled = SETTINGS.populationHopper or false
-                local populationMonitorTask = nil
-                local function quietServerPromptActive()
-                    local ok, prompt = pcall(function()
-                        return game:FindFirstChild("QuietServerPrompt", true)
-                    end)
-                    return ok and prompt ~= nil and prompt:IsA("BoolValue") and prompt.Value == true
-                end
-
-                local function startPopulationMonitor()
-                    if populationMonitorTask then return end
-                    populationMonitorTask = task.spawn(function()
-                        local lastHop = 0
-                        while populationHopperEnabled do
-                            local cnt = #Players:GetPlayers()
-                            local thr = tonumber(SETTINGS.populationThreshold) or tonumber(thresholdBox.Text) or 17
-                            if cnt < thr or quietServerPromptActive() then
-                                local now = os.time()
-                                if now - lastHop > 60 then
-                                    lastHop = now
-                                    -- Use user's hop range preference when searching
-                                    local txt = (rangeBox and tostring(rangeBox.Text) or hopRangeText) or ""
-                                    local mn, mx = parseRangeGlobal(txt)
-                                    pcall(function()
-                                        serverHopNow(mn, mx, true)
-                                    end)
-                                end
-                            end
-                            task.wait(15)
-                        end
-                        populationMonitorTask = nil
-                    end)
-                end
-
-                local function stopPopulationMonitor()
-                    populationHopperEnabled = false
-                end
-
-                popToggle.MouseButton1Click:Connect(function()
-                    populationHopperEnabled = not populationHopperEnabled
-                    SETTINGS.populationHopper = populationHopperEnabled
-                    popToggle.Text = populationHopperEnabled and "ON" or "OFF"
-                    pcall(SaveSettings)
-                    if populationHopperEnabled then
-                        if not SETTINGS.populationThreshold then SETTINGS.populationThreshold = tonumber(thresholdBox.Text) or 17 end
-                        startPopulationMonitor()
-                    else
-                        stopPopulationMonitor()
-                    end
-                end)
-
-                thresholdBox.FocusLost:Connect(function(enter)
-                    local v = tonumber(thresholdBox.Text)
-                    if v and v >= 2 then
-                        SETTINGS.populationThreshold = math.floor(v)
-                    else
-                        thresholdBox.Text = tostring(SETTINGS.populationThreshold or 17)
-                    end
-                    pcall(SaveSettings)
-                end)
-
-                -- Initialize monitor if setting persisted
-                if SETTINGS.populationHopper then
-                    populationHopperEnabled = true
-                    popToggle.Text = "ON"
-                    if not SETTINGS.populationThreshold then SETTINGS.populationThreshold = tonumber(thresholdBox.Text) or 17 end
-                    startPopulationMonitor()
-                end
-
-                local autoLabel = Instance.new("TextLabel")
-                autoLabel.Size = UDim2.new(0,120,0,20)
-                autoLabel.Position = UDim2.new(0,10,0,160)
-                autoLabel.Text = "Auto Server Hop"
-                autoLabel.BackgroundTransparency = 1
-                autoLabel.TextColor3 = Color3.new(1,1,1)
-                autoLabel.Parent = frame
-                styleFeatureLabel(autoLabel)
-
-                local autoToggle = Instance.new("TextButton")
-                autoToggle.Size = UDim2.new(0,60,0,24)
-                autoToggle.Position = UDim2.new(0,140,0,160)
-                autoToggle.Text = autoServerHopEnabled and "ON" or "OFF"
-                autoToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                autoToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                local atCorner = Instance.new("UICorner")
-                atCorner.Parent = autoToggle
-                autoToggle.Parent = frame
-                styleButton(autoToggle)
-
-                local autoSourceButton = Instance.new("TextButton")
-                autoSourceButton.Name = "AutoHopSearchSource"
-                autoSourceButton.Size = UDim2.new(0,170,0,24)
-                autoSourceButton.Position = UDim2.new(0,210,0,160)
-                autoSourceButton.Font = Enum.Font.GothamSemibold
-                autoSourceButton.TextSize = 10
-                autoSourceButton.TextColor3 = Color3.fromRGB(255,255,255)
-                autoSourceButton.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                autoSourceButton.Parent = frame
-                local function updateAutoSourceButton()
-                    if SETTINGS.autoHopSearchSource == "ingame" then
-                        autoSourceButton.Text = "Auto: In-Game (Slow)"
-                    else
-                        autoSourceButton.Text = "Auto: Roblox (Fast)"
-                    end
-                end
-                updateAutoSourceButton()
-                local autoSourceCorner = Instance.new("UICorner")
-                autoSourceCorner.Parent = autoSourceButton
-                styleButton(autoSourceButton)
-                autoSourceButton.MouseButton1Click:Connect(function()
-                    SETTINGS.autoHopSearchSource = SETTINGS.autoHopSearchSource == "ingame" and "roblox" or "ingame"
-                    updateAutoSourceButton()
-                    pcall(SaveSettings)
-                end)
-
-                autoToggle.MouseButton1Click:Connect(function()
-                    autoServerHopEnabled = not autoServerHopEnabled
-                    autoToggle.Text = autoServerHopEnabled and "ON" or "OFF"
-                    pcall(SaveSettings)
-                    if autoServerHopEnabled and not autoServerHopTask then
-                        autoServerHopTask = task.spawn(function()
-                            while autoServerHopEnabled do
-                                local waitTime = math.clamp(math.floor(tonumber(serverStayTime) or 30), 1, 180) * 60
-                                notify("Auto Server Hop", ("Next hop in %d minutes"):format(math.floor(waitTime/60)), 5)
-                                for _ = 1, waitTime do
-                                    if not autoServerHopEnabled then break end
-                                    task.wait(1)
-                                end
-                                if not autoServerHopEnabled then break end
-                                local txt = hopRangeText or "19-22"
-                                local mn, mx = parseRange(txt)
-                                if mn then serverHopNow(mn, mx, true, SETTINGS.autoHopSearchSource) end
-                            end
-                            autoServerHopTask = nil
-                        end)
-                    end
-                end)
-
-                local staffLabel = Instance.new("TextLabel")
-                staffLabel.Size = UDim2.new(0,120,0,20)
-                staffLabel.Position = UDim2.new(0,10,0,194)
-                staffLabel.Text = "Staff Hop"
-                staffLabel.BackgroundTransparency = 1
-                staffLabel.TextColor3 = Color3.new(1,1,1)
-                staffLabel.Parent = frame
-
-                local staffToggle = Instance.new("TextButton")
-                staffToggle.Size = UDim2.new(0,60,0,20)
-                staffToggle.Position = UDim2.new(0,140,0,194)
-                staffToggle.Text = SETTINGS.staffHop and "ON" or "OFF"
-                staffToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                staffToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                local shCorner = Instance.new("UICorner")
-                shCorner.Parent = staffToggle
-                staffToggle.Parent = frame
-                styleButton(staffToggle)
-                staffToggle.MouseButton1Click:Connect(function()
-                    SETTINGS.staffHop = not SETTINGS.staffHop
-                    staffToggle.Text = SETTINGS.staffHop and "ON" or "OFF"
-                    pcall(SaveSettings)
-                end)
-
-                local friendHopLabel = Instance.new("TextLabel")
-                friendHopLabel.Size = UDim2.new(0,120,0,20)
-                friendHopLabel.Position = UDim2.new(0,10,0,292)
-                friendHopLabel.Text = "Friend Hop"
-                friendHopLabel.BackgroundTransparency = 1
-                friendHopLabel.TextColor3 = Color3.new(1,1,1)
-                friendHopLabel.Parent = frame
-
-                local friendHopToggle = Instance.new("TextButton")
-                friendHopToggle.Size = UDim2.new(0,60,0,20)
-                friendHopToggle.Position = UDim2.new(0,140,0,292)
-                friendHopToggle.Text = SETTINGS.friendHop and "ON" or "OFF"
-                friendHopToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                friendHopToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                friendHopToggle.Parent = frame
-                local friendHopCorner = Instance.new("UICorner")
-                friendHopCorner.Parent = friendHopToggle
-                styleButton(friendHopToggle)
-
-                local friendHopBusy = false
-                local friendChecks = {}
-                local function checkFriendAndHop(player)
-                    if not SETTINGS.friendHop or not player or player == LocalPlayer then return end
-                    local userId = player.UserId
-                    if friendChecks[userId] or friendHopBusy then return end
-                    friendChecks[userId] = true
-
-                    task.spawn(function()
-                        local ok, isFriend = pcall(function()
-                            return LocalPlayer:IsFriendsWith(userId)
-                        end)
-                        friendChecks[userId] = nil
-
-                        if not ok then
-                            warn("[PLS WAIT] Could not check friend status for " .. tostring(player.Name) .. ": " .. tostring(isFriend))
-                            return
-                        end
-                        if not isFriend or not SETTINGS.friendHop or friendHopBusy then return end
-
-                        friendHopBusy = true
-                        if type(resetServerHopAttemptCount) == "function" then
-                            pcall(resetServerHopAttemptCount)
-                        end
-                        task.spawn(function()
-                            local minPlayers, maxPlayers = parseRange(hopRangeText)
-                            while SETTINGS.friendHop do
-                                local searchOk, hopped = pcall(serverSearchAttempt, minPlayers, maxPlayers, false)
-                                if not searchOk then
-                                    warn("[PLS WAIT] Friend hop search failed:", hopped)
-                                elseif hopped then
-                                    break
-                                end
-                                task.wait(1)
-                            end
-                            friendHopBusy = false
-                        end)
-                    end)
-                end
-
-                Players.PlayerAdded:Connect(checkFriendAndHop)
-                friendHopToggle.MouseButton1Click:Connect(function()
-                    SETTINGS.friendHop = not SETTINGS.friendHop
-                    friendHopToggle.Text = SETTINGS.friendHop and "ON" or "OFF"
-                    pcall(SaveSettings)
-                    if SETTINGS.friendHop then
-                        for _, player in ipairs(Players:GetPlayers()) do
-                            checkFriendAndHop(player)
-                        end
-                    end
-                end)
-                if SETTINGS.friendHop then
-                    for _, player in ipairs(Players:GetPlayers()) do
-                        checkFriendAndHop(player)
-                    end
-                end
-
-                local userHopToggle = Instance.new("TextButton")
-                userHopToggle.Name = "UserHopToggle"
-                userHopToggle.Size = UDim2.new(0,120,0,24)
-                userHopToggle.Position = UDim2.new(0,10,0,326)
-                userHopToggle.Text = SETTINGS.userHop and "USER HOP: ON" or "USER HOP: OFF"
-                userHopToggle.BackgroundColor3 = SETTINGS.userHop and Color3.fromRGB(38,102,70) or Color3.fromRGB(70,70,70)
-                userHopToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                userHopToggle.TextSize = 11
-                userHopToggle.Parent = frame
-                local userHopCorner = Instance.new("UICorner")
-                userHopCorner.Parent = userHopToggle
-                styleButton(userHopToggle)
-
-                local userHopDescription = Instance.new("TextLabel")
-                userHopDescription.Size = UDim2.new(0,246,0,32)
-                userHopDescription.Position = UDim2.new(0,136,0,322)
-                userHopDescription.BackgroundTransparency = 1
-                userHopDescription.Text = "When enabled, you will avoid other people using this UI."
-                userHopDescription.TextColor3 = Color3.fromRGB(220,220,220)
-                userHopDescription.Font = Enum.Font.Gotham
-                userHopDescription.TextSize = 10
-                userHopDescription.TextWrapped = true
-                userHopDescription.TextXAlignment = Enum.TextXAlignment.Left
-                userHopDescription.Parent = frame
-
-                local userHopTriggeredForServer = false
-                task.spawn(function()
-                    while frame.Parent do
-                        if SETTINGS.userHop == true and not userHopTriggeredForServer then
-                            local statsPath = "/v1/stats?placeId=" .. HttpService:UrlEncode(tostring(game.PlaceId))
-                                .. "&jobId=" .. HttpService:UrlEncode(tostring(game.JobId))
-                                .. "&sessionId=" .. HttpService:UrlEncode(trackerSessionId)
-                            local stats = trackerRequest(statsPath, "GET")
-                            local otherSessions = type(stats) == "table" and tonumber(stats.otherUiUsersInServer)
-                            if otherSessions and otherSessions > 0 then
-                                userHopTriggeredForServer = true
-                                SETTINGS.serverHopStatus = "Another UI session found; searching for a different server..."
-                                pcall(function()
-                                    sendPlainWebhook(("@%s evasion from another farming session"):format(tostring(LocalPlayer.Name)))
-                                end)
-                                local txt = (rangeBox and tostring(rangeBox.Text) or hopRangeText) or ""
-                                local minPlayers, maxPlayers = parseRange(txt)
-                                serverHopNow(minPlayers, maxPlayers, true, SETTINGS.autoHopSearchSource)
-                            end
-                        elseif SETTINGS.userHop ~= true then
-                            userHopTriggeredForServer = false
-                        end
-                        task.wait(15)
-                    end
-                end)
-                userHopToggle.MouseButton1Click:Connect(function()
-                    SETTINGS.userHop = SETTINGS.userHop ~= true
-                    userHopToggle.Text = SETTINGS.userHop and "USER HOP: ON" or "USER HOP: OFF"
-                    userHopToggle.BackgroundColor3 = SETTINGS.userHop and Color3.fromRGB(38,102,70) or Color3.fromRGB(70,70,70)
-                    pcall(SaveSettings)
-                end)
+            local uiState = { serverStayTime = serverStayTime, hopRangeText = hopRangeText, autoServerHopEnabled = autoServerHopEnabled, autoServerHopTask = autoServerHopTask, manualHopTask = manualHopTask }
+            local function syncServerHopState(state)
+                serverStayTime = state.serverStayTime
+                hopRangeText = state.hopRangeText
+                autoServerHopEnabled = state.autoServerHopEnabled
+                autoServerHopTask = state.autoServerHopTask
+                manualHopTask = state.manualHopTask
             end
+            -- Server-Hop tab moved to its own module.
+            ServerHopUIModule.create({
+                autoUpdateBoothText = autoUpdateBoothText,
+                claimBooth = claimBooth,
+                enableAntiAfk = enableAntiAfk,
+                ensureSpinPart = ensureSpinPart,
+                getLocalRaisedValue = getLocalRaisedValue,
+                HttpService = HttpService,
+                LocalPlayer = LocalPlayer,
+                notify = notify,
+                parseAmount = parseAmount,
+                parseRange = parseRange,
+                parseRangeGlobal = parseRangeGlobal,
+                Players = Players,
+                postWebhookEvent = postWebhookEvent,
+                publishBoothProgress = publishBoothProgress,
+                ReplicatedStorage = ReplicatedStorage,
+                resetServerHopAttemptCount = resetServerHopAttemptCount,
+                resolveDonationDonor = resolveDonationDonor,
+                sendPlainWebhook = sendPlainWebhook,
+                serverHopNow = serverHopNow,
+                serverSearchAttempt = serverSearchAttempt,
+                SETTINGS = SETTINGS,
+                simulateTouchTapPulse = simulateTouchTapPulse,
+                SpinFeature = SpinFeature,
+                startDonationMonitor = startDonationMonitor,
+                stopDonationMonitor = stopDonationMonitor,
+                styleButton = styleButton,
+                styleFeatureLabel = styleFeatureLabel,
+                tabFrames = tabFrames,
+                trackerRequest = trackerRequest,
+                trackerSessionId = trackerSessionId,
+                updateBoothText = updateBoothText,
+                state = uiState,
+                SaveSettings = SaveSettings,
+                syncState = syncServerHopState,
+            })
 
             -- Settings tab removed per user request
 
-            -- Webhook tab
-            do
-                local frame = tabFrames.Webhook
-                local whLabel = Instance.new("TextLabel")
-                whLabel.Size = UDim2.new(0,120,0,20)
-                whLabel.Position = UDim2.new(0,10,0,10)
-                whLabel.Text = "Webhook Enabled"
-                whLabel.BackgroundTransparency = 1
-                whLabel.TextColor3 = Color3.new(1,1,1)
-                whLabel.Parent = frame
-
-                local whToggle = Instance.new("TextButton")
-                whToggle.Size = UDim2.new(0,60,0,20)
-                whToggle.Position = UDim2.new(0,140,0,10)
-                whToggle.Text = SETTINGS.webhookToggle and "ON" or "OFF"
-                whToggle.Parent = frame
-                whToggle.BackgroundColor3 = Color3.fromRGB(90,90,90)
-                styleButton(whToggle)
-                whToggle.MouseButton1Click:Connect(function()
-                    SETTINGS.webhookToggle = not SETTINGS.webhookToggle
-                    whToggle.Text = SETTINGS.webhookToggle and "ON" or "OFF"
-                    if SETTINGS.webhookToggle then
-                        startDonationMonitor()
-                    elseif not SETTINGS.spinSet and not SETTINGS.helicopterEnabled and not SETTINGS.robuxLap then
-                        stopDonationMonitor()
-                    end
-                    pcall(SaveSettings)
-                end)
-
-                -- follow-on-donation UI removed
-
-                local urlBox = Instance.new("TextBox")
-                urlBox.Size = UDim2.new(1, -20, 0, 24)
-                urlBox.Position = UDim2.new(0,10,0,72)
-                urlBox.Text = tostring(SETTINGS.webhookUrl or "")
-                urlBox.PlaceholderText = "https://discord.com/api/webhooks..."
-                urlBox.TextXAlignment = Enum.TextXAlignment.Left
-                urlBox.ClearTextOnFocus = false
-                urlBox.TextWrapped = false
-                urlBox.Parent = frame
-                urlBox.FocusLost:Connect(function()
-                    SETTINGS.webhookUrl = tostring(urlBox.Text or "")
-                    pcall(SaveSettings)
-                end)
-
-                local gamepassIdBox = Instance.new("TextBox")
-                gamepassIdBox.Size = UDim2.new(0.56, -14, 0, 24)
-                gamepassIdBox.Position = UDim2.new(0, 10, 0, 108)
-                gamepassIdBox.Text = tostring(SETTINGS.gamepassId or "")
-                gamepassIdBox.PlaceholderText = "Gamepass ID"
-                gamepassIdBox.TextXAlignment = Enum.TextXAlignment.Left
-                gamepassIdBox.ClearTextOnFocus = false
-                gamepassIdBox.Parent = frame
-                gamepassIdBox.FocusLost:Connect(function()
-                    SETTINGS.gamepassId = tostring(gamepassIdBox.Text or "")
-                    pcall(SaveSettings)
-                end)
-
-                local claimPriceBox = Instance.new("TextBox")
-                claimPriceBox.Size = UDim2.new(0.44, -16, 0, 24)
-                claimPriceBox.Position = UDim2.new(0.56, 6, 0, 108)
-                claimPriceBox.Text = tostring(SETTINGS.claimPrice or "50")
-                claimPriceBox.PlaceholderText = "Price"
-                claimPriceBox.TextXAlignment = Enum.TextXAlignment.Left
-                claimPriceBox.ClearTextOnFocus = false
-                claimPriceBox.Parent = frame
-                claimPriceBox.FocusLost:Connect(function()
-                    SETTINGS.claimPrice = tostring(claimPriceBox.Text or "")
-                    pcall(SaveSettings)
-                end)
-
-                local claimPendingButton = Instance.new("TextButton")
-                claimPendingButton.Size = UDim2.new(0, 180, 0, 28)
-                claimPendingButton.Position = UDim2.new(0, 10, 0, 144)
-                claimPendingButton.Text = "Claim Pending"
-                claimPendingButton.BackgroundColor3 = Color3.fromRGB(44, 170, 88)
-                claimPendingButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-                claimPendingButton.Parent = frame
-                styleButton(claimPendingButton, Color3.fromRGB(78, 214, 120))
-
-                local claimPendingBusy = false
-                local lastAutoClaimAttemptAt = 0
-                local autoClaimThreshold = math.max(1, math.floor(tonumber(SETTINGS.autoClaimThreshold) or 50))
-                local function readUnclaimedRobux()
-                    local stats = LocalPlayer:FindFirstChild("Stats") or LocalPlayer:FindFirstChild("stats")
-                    local numbers = stats and stats:FindFirstChild("Numbers")
-                    local value = numbers and numbers:FindFirstChild("UnclaimedRobux")
-                    if not value then
-                        numbers = LocalPlayer:FindFirstChild("Numbers")
-                        value = numbers and numbers:FindFirstChild("UnclaimedRobux")
-                    end
-                    if not value then return nil end
-                    return parseAmount(value.Value)
-                end
-
-                local function startClaimRequest(source, onComplete)
-                    if claimPendingBusy then return false end
-                    claimPendingBusy = true
-                    task.spawn(function()
-                        local remoteWasInvoked = false
-                        local requestGamepassId
-                        local requestClaimPrice
-                        local donatedTo = "Unavailable (Game Pass creator lookup failed)"
-                        local unclaimedBefore = readUnclaimedRobux()
-                        local ok, result = pcall(function()
-                            requestGamepassId = tonumber(SETTINGS.gamepassId)
-                            requestClaimPrice = tonumber(SETTINGS.claimPrice)
-                            if not requestGamepassId or requestGamepassId <= 0 or requestGamepassId % 1 ~= 0 then
-                                error("Enter a valid numeric Gamepass ID first.")
-                            end
-                            if not requestClaimPrice or requestClaimPrice <= 0 or requestClaimPrice % 1 ~= 0 then
-                                error("Enter a valid positive whole-number claim price.")
-                            end
-
-                            pcall(function()
-                                local info = game:GetService("MarketplaceService"):GetProductInfo(requestGamepassId, Enum.InfoType.GamePass)
-                                local creator = info and info.Creator
-                                if type(creator) == "table" and creator.Name then
-                                    local creatorType = tostring(creator.CreatorType or "User")
-                                    local creatorName = tostring(creator.Name)
-                                    local creatorId = tonumber(creator.CreatorTargetId or creator.Id)
-                                    donatedTo = creatorType .. ": " .. creatorName .. (creatorId and (" (ID " .. tostring(creatorId) .. ")") or "")
-                                end
-                            end)
-
-                            local claimRemote = ReplicatedStorage:FindFirstChild("ClaimRobux")
-                                or ReplicatedStorage:WaitForChild("ClaimRobux", 5)
-                            if not claimRemote then error("ReplicatedStorage.ClaimRobux was not found.") end
-                            if not claimRemote:IsA("RemoteFunction") then
-                                error("ReplicatedStorage.ClaimRobux is not a RemoteFunction.")
-                            end
-
-                            -- API arguments are supplied in the requested order: gamepass ID, then claim price.
-                            remoteWasInvoked = true
-                            local returned = table.pack(claimRemote:InvokeServer(requestGamepassId, requestClaimPrice))
-                            if returned[1] == false then
-                                error(tostring(returned[2] or "The server rejected the claim request."))
-                            end
-                            if returned.n == 0 then
-                                return "Claim request completed."
-                            end
-                            local resultParts = {}
-                            for index = 1, returned.n do
-                                if returned[index] ~= nil then
-                                    resultParts[#resultParts + 1] = tostring(returned[index])
-                                end
-                            end
-                            return #resultParts > 0 and table.concat(resultParts, " | ") or "Claim request completed."
-                        end)
-                        if remoteWasInvoked then
-                            local unclaimedAfter = readUnclaimedRobux()
-                            if ok and unclaimedBefore and unclaimedAfter and unclaimedAfter >= unclaimedBefore then
-                                local deadline = os.clock() + 2
-                                repeat
-                                    task.wait(0.1)
-                                    unclaimedAfter = readUnclaimedRobux()
-                                    if unclaimedAfter and unclaimedAfter < unclaimedBefore then break end
-                                until os.clock() >= deadline
-                            end
-                            local claimedAmount = nil
-                            if unclaimedBefore and unclaimedAfter and unclaimedAfter < unclaimedBefore then
-                                claimedAmount = unclaimedBefore - unclaimedAfter
-                            elseif ok then
-                                claimedAmount = unclaimedBefore
-                            end
-                            pcall(function()
-                                postWebhookEvent("claim", {
-                                    action = "ClaimRobux request",
-                                    source = source or "unknown",
-                                    success = ok,
-                                    gamepassId = requestGamepassId,
-                                    claimPrice = requestClaimPrice,
-                                    userId = LocalPlayer.UserId,
-                                    userName = LocalPlayer.Name,
-                                    unclaimedBefore = unclaimedBefore,
-                                    unclaimedAfter = unclaimedAfter,
-                                    claimedAmount = claimedAmount,
-                                    recipient = donatedTo,
-                                    result = tostring(result),
-                                })
-                            end)
-                        end
-                        claimPendingBusy = false
-                        if onComplete then
-                            pcall(onComplete, ok, result)
-                        end
-                    end)
-                    return true
-                end
-
-                claimPendingButton.MouseButton1Click:Connect(function()
-                    if SETTINGS.autoClaimPendingRobux then
-                        local currentBalance = readUnclaimedRobux()
-                        if currentBalance and currentBalance >= autoClaimThreshold then
-                            lastAutoClaimAttemptAt = os.clock()
-                        end
-                    end
-                    claimPendingButton.Text = "Claiming..."
-                    local started = startClaimRequest("manual", function(ok, err)
-                        claimPendingButton.Text = "Claim Pending"
-                        if ok then
-                            notify("Claim Pending", tostring(err), 5)
-                        else
-                            warn("[PLS WAIT] Claim Pending UI action failed:", err)
-                            notify("Claim Pending", tostring(err), 5)
-                        end
-                    end)
-                    if not started then claimPendingButton.Text = "Claim Pending" end
-                end)
-
-                local autoClaimToggle = Instance.new("TextButton")
-                autoClaimToggle.Size = UDim2.new(0, 310, 0, 24)
-                autoClaimToggle.Position = UDim2.new(0, 10, 0, 216)
-                local function refreshAutoClaimToggle()
-                    autoClaimToggle.Text = SETTINGS.autoClaimPendingRobux
-                        and ("Auto Claim Pending (≥%d): ON"):format(autoClaimThreshold)
-                        or ("Auto Claim Pending (≥%d): OFF"):format(autoClaimThreshold)
-                    autoClaimToggle.BackgroundColor3 = SETTINGS.autoClaimPendingRobux and Color3.fromRGB(44, 170, 88) or Color3.fromRGB(80, 80, 80)
-                end
-                refreshAutoClaimToggle()
-                autoClaimToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
-                autoClaimToggle.Parent = frame
-                styleButton(autoClaimToggle)
-                autoClaimToggle.MouseEnter:Connect(refreshAutoClaimToggle)
-                autoClaimToggle.MouseLeave:Connect(refreshAutoClaimToggle)
-                autoClaimToggle.MouseButton1Click:Connect(function()
-                    SETTINGS.autoClaimPendingRobux = not SETTINGS.autoClaimPendingRobux
-                    refreshAutoClaimToggle()
-                    pcall(SaveSettings)
-                end)
-
-                local thresholdLabel = Instance.new("TextLabel")
-                thresholdLabel.Size = UDim2.new(0, 200, 0, 24)
-                thresholdLabel.Position = UDim2.new(0, 10, 0, 184)
-                thresholdLabel.Text = "Auto Claim At Or Above"
-                thresholdLabel.BackgroundTransparency = 1
-                thresholdLabel.TextColor3 = Color3.new(1, 1, 1)
-                thresholdLabel.TextXAlignment = Enum.TextXAlignment.Left
-                thresholdLabel.Parent = frame
-
-                local thresholdBox = Instance.new("TextBox")
-                thresholdBox.Size = UDim2.new(0, 70, 0, 24)
-                thresholdBox.Position = UDim2.new(0, 220, 0, 184)
-                thresholdBox.Text = tostring(autoClaimThreshold)
-                thresholdBox.PlaceholderText = "50"
-                thresholdBox.ClearTextOnFocus = false
-                thresholdBox.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-                thresholdBox.TextColor3 = Color3.new(1, 1, 1)
-                thresholdBox.Parent = frame
-                styleButton(thresholdBox)
-                thresholdBox.FocusLost:Connect(function()
-                    local value = tonumber(thresholdBox.Text)
-                    if value and value >= 1 then
-                        autoClaimThreshold = math.floor(value)
-                        SETTINGS.autoClaimThreshold = autoClaimThreshold
-                    end
-                    thresholdBox.Text = tostring(autoClaimThreshold)
-                    refreshAutoClaimToggle()
-                    pcall(SaveSettings)
-                end)
-
-                task.spawn(function()
-                    while frame.Parent do
-                        if SETTINGS.autoClaimPendingRobux and not claimPendingBusy then
-                            local currentBalance = readUnclaimedRobux()
-                            if currentBalance and currentBalance >= autoClaimThreshold
-                                and os.clock() - lastAutoClaimAttemptAt >= 15 then
-                                lastAutoClaimAttemptAt = os.clock()
-                                local started = startClaimRequest("automatic", function(ok, err)
-                                    if ok then
-                                        notify("Auto Claim", tostring(err), 5)
-                                    else
-                                        warn("[PLS WAIT] Automatic ClaimRobux request failed:", err)
-                                    end
-                                end)
-                            end
-                        end
-                        task.wait(5)
-                    end
-                end)
-
-                local donationTestBtn = Instance.new("TextButton")
-                donationTestBtn.Size = UDim2.new(0,160,0,24)
-                donationTestBtn.Position = UDim2.new(0,10,0,252)
-                donationTestBtn.Text = "Test Donation"
-                donationTestBtn.BackgroundColor3 = Color3.fromRGB(80,80,80)
-                donationTestBtn.TextColor3 = Color3.fromRGB(255,255,255)
-                donationTestBtn.Parent = frame
-                styleButton(donationTestBtn)
-                donationTestBtn.MouseButton1Click:Connect(function()
-                    local donor, donorName, donorId = nil, nil, nil
-                    if type(resolveDonationDonor) == "function" then
-                        donor, donorName, donorId = resolveDonationDonor(nil, nil)
-                    end
-                    if not donor then donor = LocalPlayer; donorName = LocalPlayer and LocalPlayer.Name or "TestDonor"; donorId = LocalPlayer and LocalPlayer.UserId or 0 end
-                    local function parseDonationValue(v)
-                        if type(v) == "number" then return math.floor(v) end
-                        local s = tostring(v or "")
-                        local cleaned = s:gsub("[^%d%-]", "")
-                        local num = tonumber(cleaned)
-                        if num then return math.floor(num) end
-                        local m = s:match("%-?%d+")
-                        return tonumber(m) or 0
-                    end
-                    local function formatDonationValue(n)
-                        local isNegative = n < 0
-                        local absVal = tostring(math.abs(n))
-                        local formatted = absVal:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-                        if formatted:sub(1,1) == "," then
-                            formatted = formatted:sub(2)
-                        end
-                        if isNegative then formatted = "-" .. formatted end
-                        return formatted
-                    end
-                    local leaderstats = LocalPlayer:FindFirstChild("leaderstats") or LocalPlayer:WaitForChild("leaderstats", 3)
-                    local totalValue = 1
-                    if leaderstats then
-                        local raised = leaderstats:FindFirstChild("Raised") or leaderstats:FindFirstChild("raised")
-                        if raised then
-                            local current = parseDonationValue(raised.Value)
-                            local nextValue = current + 6
-                            totalValue = nextValue
-                            if raised:IsA("StringValue") then
-                                local raw = tostring(raised.Value or "")
-                                local prefix = raw:match("^(%D*)") or ""
-                                local suffix = raw:match("(%D*)$") or ""
-                                raised.Value = prefix .. formatDonationValue(nextValue) .. suffix
-                            elseif raised:IsA("IntValue") or raised:IsA("NumberValue") then
-                                pcall(function()
-                                    raised.Value = nextValue
-                                end)
-                            else
-                                pcall(function()
-                                    raised.Value = tostring(nextValue)
-                                end)
-                            end
-                        end
-                    end
-                    pcall(function()
-                        postWebhookEvent("donation", {
-                            donorName = donorName,
-                            from = donorName,
-                            userId = donorId,
-                            amount = 6,
-                            total = totalValue,
-                            test = true,
-                        })
-                    end)
-                    notify("Donation Test", "Test donation event sent.", 4)
-                end)
-
-                -- Auto Donate to Player: validates the target's pass before sending the game's Purchase request.
-                local donateTitle = Instance.new("TextLabel")
-                donateTitle.Size = UDim2.new(0, 166, 0, 22)
-                donateTitle.Position = UDim2.new(0, 10, 0, 286)
-                donateTitle.BackgroundTransparency = 1
-                donateTitle.Text = "Auto Donate to Player"
-                donateTitle.TextColor3 = Color3.new(1, 1, 1)
-                donateTitle.TextXAlignment = Enum.TextXAlignment.Left
-                donateTitle.Font = Enum.Font.GothamBold
-                donateTitle.Parent = frame
-
-                local donateBeta = Instance.new("TextLabel")
-                donateBeta.Size = UDim2.new(0, 42, 0, 18)
-                donateBeta.Position = UDim2.new(0, 180, 0, 288)
-                donateBeta.BackgroundColor3 = Color3.fromRGB(235, 170, 55)
-                donateBeta.Text = "BETA"
-                donateBeta.TextColor3 = Color3.fromRGB(35, 30, 20)
-                donateBeta.Font = Enum.Font.GothamBold
-                donateBeta.TextSize = 11
-                donateBeta.Parent = frame
-                Instance.new("UICorner", donateBeta).CornerRadius = UDim.new(0, 5)
-
-                local donateToggle = Instance.new("TextButton")
-                donateToggle.Size = UDim2.new(0, 64, 0, 22)
-                donateToggle.Position = UDim2.new(0, 10, 0, 312)
-                donateToggle.Text = SETTINGS.autoDonateEnabled and "ON" or "OFF"
-                donateToggle.Parent = frame
-                styleButton(donateToggle)
-
-                local donateAmount = math.clamp(math.floor(tonumber(SETTINGS.donateAmount) or 100), 1, 10000)
-                local amountLabel = Instance.new("TextLabel")
-                amountLabel.Size = UDim2.new(1, -90, 0, 22)
-                amountLabel.Position = UDim2.new(0, 84, 0, 312)
-                amountLabel.BackgroundTransparency = 1
-                amountLabel.TextColor3 = Color3.new(1, 1, 1)
-                amountLabel.TextXAlignment = Enum.TextXAlignment.Left
-                amountLabel.Parent = frame
-
-                local sliderTrack = Instance.new("TextButton")
-                sliderTrack.Size = UDim2.new(1, -20, 0, 12)
-                sliderTrack.Position = UDim2.new(0, 10, 0, 340)
-                sliderTrack.Text = ""
-                sliderTrack.AutoButtonColor = false
-                sliderTrack.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-                sliderTrack.Parent = frame
-                Instance.new("UICorner", sliderTrack).CornerRadius = UDim.new(1, 0)
-                local sliderFill = Instance.new("Frame")
-                sliderFill.Size = UDim2.new((donateAmount - 1) / 9999, 0, 1, 0)
-                sliderFill.BackgroundColor3 = Color3.fromRGB(78, 214, 120)
-                sliderFill.Parent = sliderTrack
-                Instance.new("UICorner", sliderFill).CornerRadius = UDim.new(1, 0)
-                local draggingAmount = false
-                local function setDonateAmountFromX(x)
-                    local width = math.max(1, sliderTrack.AbsoluteSize.X)
-                    local alpha = math.clamp((x - sliderTrack.AbsolutePosition.X) / width, 0, 1)
-                    donateAmount = math.clamp(math.floor(1 + alpha * 9999 + 0.5), 1, 10000)
-                    SETTINGS.donateAmount = donateAmount
-                    sliderFill.Size = UDim2.new((donateAmount - 1) / 9999, 0, 1, 0)
-                    amountLabel.Text = ("Amount: %d Robux"):format(donateAmount)
-                end
-                amountLabel.Text = ("Amount: %d Robux"):format(donateAmount)
-                sliderTrack.InputBegan:Connect(function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                        draggingAmount = true
-                        setDonateAmountFromX(input.Position.X)
-                    end
-                end)
-                UserInputService.InputChanged:Connect(function(input)
-                    if draggingAmount and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-                        setDonateAmountFromX(input.Position.X)
-                    end
-                end)
-                UserInputService.InputEnded:Connect(function(input)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                        if draggingAmount then pcall(SaveSettings) end
-                        draggingAmount = false
-                    end
-                end)
-
-                local targetBox = Instance.new("TextBox")
-                targetBox.Size = UDim2.new(0.5, -14, 0, 26)
-                targetBox.Position = UDim2.new(0, 10, 0, 364)
-                targetBox.Text = tostring(SETTINGS.donateTargetUsername or "")
-                targetBox.PlaceholderText = "Target Roblox username"
-                targetBox.TextXAlignment = Enum.TextXAlignment.Left
-                targetBox.ClearTextOnFocus = false
-                targetBox.Parent = frame
-                local passIdBox = Instance.new("TextBox")
-                passIdBox.Size = UDim2.new(0.5, -14, 0, 26)
-                passIdBox.Position = UDim2.new(0.5, 4, 0, 364)
-                passIdBox.Text = tostring(SETTINGS.donatePassId or "1230653127")
-                passIdBox.PlaceholderText = "Game Pass ID"
-                passIdBox.TextXAlignment = Enum.TextXAlignment.Left
-                passIdBox.ClearTextOnFocus = false
-                passIdBox.Parent = frame
-                local function saveDonateFields()
-                    SETTINGS.donateTargetUsername = tostring(targetBox.Text or ""):match("^%s*(.-)%s*$")
-                    SETTINGS.donatePassId = tostring(passIdBox.Text or ""):match("^%s*(.-)%s*$")
-                    pcall(SaveSettings)
-                end
-                targetBox.FocusLost:Connect(saveDonateFields)
-                passIdBox.FocusLost:Connect(saveDonateFields)
-
-                donateToggle.MouseButton1Click:Connect(function()
-                    SETTINGS.autoDonateEnabled = not SETTINGS.autoDonateEnabled
-                    donateToggle.Text = SETTINGS.autoDonateEnabled and "ON" or "OFF"
-                    pcall(SaveSettings)
-                    notify("Auto Donate", SETTINGS.autoDonateEnabled and "Enabled. Review the username, pass, and amount, then click Donate once to open Roblox's purchase prompt." or "Disabled.", 5)
-                end)
-
-                local donateButton = Instance.new("TextButton")
-                donateButton.Size = UDim2.new(0, 120, 0, 28)
-                donateButton.Position = UDim2.new(0, 10, 0, 400)
-                donateButton.Text = "Donate"
-                donateButton.BackgroundColor3 = Color3.fromRGB(44, 170, 88)
-                donateButton.TextColor3 = Color3.new(1, 1, 1)
-                donateButton.Parent = frame
-                styleButton(donateButton, Color3.fromRGB(78, 214, 120))
-                local donateBusy = false
-                local MarketplaceService = game:GetService("MarketplaceService")
-                donateButton.MouseButton1Click:Connect(function()
-                    if donateBusy then return end
-                    if not SETTINGS.autoDonateEnabled then
-                        notify("Auto Donate", "Enable Auto Donate to Player first.", 4)
-                        return
-                    end
-                    donateBusy = true
-                    task.spawn(function()
-                        local ok, err = pcall(function()
-                            local username = tostring(targetBox.Text or ""):match("^%s*(.-)%s*$")
-                            local passText = tostring(passIdBox.Text or ""):match("^%s*(.-)%s*$")
-                            local passId = tonumber(passText)
-                            if username == "" then error("Enter the recipient's Roblox username.") end
-                            if not passId or passId < 1 or passId % 1 ~= 0 then error("Enter a valid positive whole-number Game Pass ID.") end
-                            if not donateAmount or donateAmount < 1 or donateAmount > 10000 or donateAmount % 1 ~= 0 then error("Choose an amount from 1 to 10,000 Robux.") end
-                            local targetUserId = Players:GetUserIdFromNameAsync(username)
-                            local canonicalName = Players:GetNameFromUserIdAsync(targetUserId)
-                            if string.lower(canonicalName) ~= string.lower(username) then error("That username did not resolve to the expected Roblox account.") end
-                            local info = MarketplaceService:GetProductInfo(passId, Enum.InfoType.GamePass)
-                            local creator = info and info.Creator
-                            if not creator or creator.CreatorType ~= "User" or tonumber(creator.CreatorTargetId) ~= targetUserId then
-                                error("This Game Pass is not owned by the target user; no donation request was sent.")
-                            end
-                            if tonumber(info.PriceInRobux) ~= donateAmount then
-                                error(("This pass costs %s Robux, but the selected amount is %d."):format(tostring(info.PriceInRobux or "unavailable"), donateAmount))
-                            end
-                            if info.IsForSale ~= true then error("This Game Pass is not confirmed as for sale.") end
-                            local donationEvent = ReplicatedStorage:FindFirstChild("PromptPurchase")
-                            if not donationEvent then
-                                donationEvent = ReplicatedStorage:WaitForChild("PromptPurchase", 5)
-                            end
-                            if not donationEvent or not donationEvent:IsA("RemoteEvent") then
-                                error("ReplicatedStorage.PromptPurchase RemoteEvent was not found.")
-                            end
-                            saveDonateFields()
-                            -- CustomDonationScript request signature: pass ID, amount, flags, options.
-                            donationEvent:FireServer(passId, donateAmount, true, true, {
-                                message = "",
-                                wrapped = false,
-                            })
-                            notify("Auto Donate", ("Donation request sent for %s (%d Robux). The server must confirm whether it completed."):format(canonicalName, donateAmount), 6)
-                            donateBusy = false
-                        end)
-                        if not ok then
-                            donateBusy = false
-                            notify("Auto Donate", "Unavailable: " .. tostring(err), 6)
-                        end
-                    end)
-                end)
-                local donateHelp = Instance.new("TextLabel")
-                donateHelp.Size = UDim2.new(1, -145, 0, 42)
-                donateHelp.Position = UDim2.new(0, 140, 0, 394)
-                donateHelp.BackgroundTransparency = 1
-                donateHelp.Text = "Sends the game's Purchase request after checking the target username, pass owner, and selected price. The server decides whether it completes."
-                donateHelp.TextWrapped = true
-                donateHelp.TextColor3 = Color3.fromRGB(190, 190, 190)
-                donateHelp.TextXAlignment = Enum.TextXAlignment.Left
-                donateHelp.TextYAlignment = Enum.TextYAlignment.Top
-                donateHelp.TextSize = 11
-                donateHelp.Parent = frame
-
-                -- donation stat name textbox removed per user request
-            end
+            -- Webhook tab moved to its own module.
+            WebhookUIModule.create({
+                autoServerHopEnabled = autoServerHopEnabled,
+                autoServerHopTask = autoServerHopTask,
+                autoUpdateBoothText = autoUpdateBoothText,
+                claimBooth = claimBooth,
+                enableAntiAfk = enableAntiAfk,
+                ensureSpinPart = ensureSpinPart,
+                getLocalRaisedValue = getLocalRaisedValue,
+                hopRangeText = hopRangeText,
+                LocalPlayer = LocalPlayer,
+                notify = notify,
+                parseAmount = parseAmount,
+                parseRange = parseRange,
+                postWebhookEvent = postWebhookEvent,
+                publishBoothProgress = publishBoothProgress,
+                ReplicatedStorage = ReplicatedStorage,
+                resolveDonationDonor = resolveDonationDonor,
+                SaveSettings = SaveSettings,
+                sendPlainWebhook = sendPlainWebhook,
+                serverHopNow = serverHopNow,
+                serverStayTime = serverStayTime,
+                SETTINGS = SETTINGS,
+                simulateTouchTapPulse = simulateTouchTapPulse,
+                SpinFeature = SpinFeature,
+                startDonationMonitor = startDonationMonitor,
+                stopDonationMonitor = stopDonationMonitor,
+                styleButton = styleButton,
+                tabFrames = tabFrames,
+                updateBoothText = updateBoothText,
+            })
 
             -- Chat tab
             do
