@@ -112,6 +112,18 @@ if type(UIModule.create) ~= "function" then
 end
 print("[PLS WAIT] UI module loaded successfully.")
 
+local serverHopUIModuleOk, ServerHopUIModule = pcall(loadRemoteModule, "PW_UI_ServerHop.lua")
+if not serverHopUIModuleOk or type(ServerHopUIModule.create) ~= "function" then
+    warn("[PLS WAIT] Could not load Server Hop UI module:", ServerHopUIModule)
+    return
+end
+
+local webhookUIModuleOk, WebhookUIModule = pcall(loadRemoteModule, "PW_UI_Webhook.lua")
+if not webhookUIModuleOk or type(WebhookUIModule.create) ~= "function" then
+    warn("[PLS WAIT] Could not load Webhook UI module:", WebhookUIModule)
+    return
+end
+
 SETTINGS = SETTINGS or {}
 -- Webhook / donation helpers
 local DEFAULT_BOOTH_TEXT = '<font color="#16A34A" face="PermanentMarker">✅ ROBUX DONATED: FASTER SPINNING ✅</font>'
@@ -408,7 +420,7 @@ local function postWebhookEvent(kind, data)
         local donationTimestamp = tonumber(data and data.timestamp) or os.time()
         local utcTimestamp = os.date("!%Y-%m-%dT%H:%M:%SZ", donationTimestamp)
         local recipientName = tostring(LocalPlayer and LocalPlayer.Name or "Unknown")
-        local mainText = ("@%s just got donated R$%d by %s 💵"):format(recipientName, amount, donorName)
+        local mainText = ("**@%s just got donated %dR$ by %s 💵**"):format(recipientName, amount, donorName)
         local description = ("%s\n\n• Pending Robux (60%%): +%d\n• Unclaimed Robux: %s"):format(mainText, pending, unclaimedRobux)
         table.insert(embeds, {
             description = description,
@@ -975,16 +987,22 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
     maxPlayers = math.clamp(math.floor(tonumber(maxPlayers) or 22), minPlayers, 24)
 
     local candidates
+    local actualSearchSource = searchSource
     if searchSource == "roblox" then
+        actualSearchSource = "roblox"
         SETTINGS.serverHopStatus = "Fetching servers through Roblox..."
         candidates = getPublicServerCandidates()
     elseif searchSource == "ingame" then
+        actualSearchSource = "ingame"
         SETTINGS.serverHopStatus = "Fetching servers through in-game list..."
         candidates = getGameServerCandidates()
     else
         SETTINGS.serverHopStatus = "Fetching servers through server list..."
         candidates = getGameServerCandidates()
-        if not candidates then
+        if candidates then
+            actualSearchSource = "ingame"
+        else
+            actualSearchSource = "roblox"
             candidates = getPublicServerCandidates()
         end
     end
@@ -994,6 +1012,19 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
         return a.playing > b.playing
     end)
 
+    if actualSearchSource == "ingame" then
+        local preview = {}
+        for i = 1, math.min(2, #candidates) do
+            local server = candidates[i]
+            local playing = tonumber(server.playing) or 0
+            local capacity = math.min(24, tonumber(server.maxPlayers) or 24)
+            table.insert(preview, ("%s %d/%d"):format(tostring(server.id):sub(1, 8), playing, capacity))
+        end
+        SETTINGS.serverHopCandidatePreview = table.concat(preview, "   •   ")
+        SETTINGS.serverHopStatus = ("IN-GAME LIST · %d servers\n%s"):format(#candidates, SETTINGS.serverHopCandidatePreview)
+    else
+        SETTINGS.serverHopCandidatePreview = ""
+    end
     for _, server in ipairs(candidates) do
         local playing = tonumber(server.playing) or 0
         local capacity = math.min(24, tonumber(server.maxPlayers) or 24)
@@ -1008,10 +1039,6 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
                     webhookToggle = SETTINGS.webhookToggle,
                     webhookUrl = SETTINGS.webhookUrl,
                     gamepassId = SETTINGS.gamepassId,
-                    donatePassId = SETTINGS.donatePassId,
-                    donateAmount = SETTINGS.donateAmount,
-                    donateTargetUsername = SETTINGS.donateTargetUsername,
-                    autoDonateEnabled = SETTINGS.autoDonateEnabled,
                     donationEmoteEnabled = SETTINGS.donationEmoteEnabled == true,
                     claimPrice = SETTINGS.claimPrice,
                     autoClaimPendingRobux = SETTINGS.autoClaimPendingRobux,
@@ -1862,6 +1889,8 @@ local uiInitialized, uiError = pcall(function()
         simulateTouchTapPulse = simulateTouchTapPulse,
         startDonationMonitor = startDonationMonitor,
         stopDonationMonitor = stopDonationMonitor,
+        ServerHopUIModule = ServerHopUIModule,
+        WebhookUIModule = WebhookUIModule,
     })
 end)
 if not uiInitialized then
