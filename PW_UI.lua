@@ -1123,6 +1123,7 @@ function UI.create(dependencies)
                 textLabel.TextColor3 = Color3.new(1,1,1)
                 textLabel.Font = Enum.Font.GothamMedium
                 textLabel.TextSize = 15
+                textLabel.TextXAlignment = Enum.TextXAlignment.Left
                 textLabel.Parent = boothFrame
 
                 local boothTextBox = Instance.new("TextBox")
@@ -1187,7 +1188,7 @@ function UI.create(dependencies)
                 end)
 
                 local boothPositionLabel = Instance.new("TextLabel")
-                boothPositionLabel.Size = UDim2.new(0, 180, 0, 20)
+                boothPositionLabel.Size = UDim2.new(0, 260, 0, 20)
                 boothPositionLabel.Position = UDim2.new(0, 10, 0, 286)
                 boothPositionLabel.BackgroundTransparency = 1
                 boothPositionLabel.Text = "Booth Position Preference"
@@ -1306,10 +1307,10 @@ function UI.create(dependencies)
                 goalColorLabel.Size = UDim2.new(0, 180, 0, 22)
                 goalColorLabel.Position = UDim2.new(0, 10, 0, 446)
                 goalColorLabel.BackgroundTransparency = 1
-                goalColorLabel.Text = "Goal Bar Color"
+                goalColorLabel.Text = "Goal Bar Colors"
                 goalColorLabel.TextXAlignment = Enum.TextXAlignment.Left
                 goalColorLabel.Font = UI_FONT
-                goalColorLabel.TextSize = 15
+                goalColorLabel.TextSize = 18
                 goalColorLabel.Parent = boothFrame
 
                 local goalColorButtons = {}
@@ -1332,7 +1333,7 @@ function UI.create(dependencies)
                     button.Position = UDim2.new(0, 10 + (index - 1) * 72, 0, 475)
                     button.Text = color.label
                     button.Font = UI_FONT
-                    button.TextSize = 14
+                    button.TextSize = 15
                     button.TextColor3 = Color3.fromRGB(27, 34, 44)
                     button.BackgroundColor3 = color.swatch
                     button.AutoButtonColor = false
