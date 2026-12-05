@@ -1,5 +1,6 @@
 local Config = {}
 local LEGACY_DEFAULT_BOOTH_TEXT = '<font color="#3afdd6" face="Arial">💸i am satisfied with any amount of R$ you give me (: 💸</font>'
+local GOAL_BAR_COLOR_NAMES = {green = true, pink = true, yellow = true, blue = true, red = true}
 
 function Config.initializeSettings(settings, touchEnabled, defaultBoothText)
     settings.gamepassId = tostring(settings.gamepassId or "")
@@ -35,6 +36,8 @@ function Config.initializeSettings(settings, touchEnabled, defaultBoothText)
     settings.jumpOnDonation = settings.jumpOnDonation == true
     settings.goalBarEnabled = settings.goalBarEnabled or false
     settings.goalBarTarget = tonumber(settings.goalBarTarget) or 40000
+    local goalBarColor = tostring(settings.goalBarColor or "green"):lower()
+    settings.goalBarColor = GOAL_BAR_COLOR_NAMES[goalBarColor] and goalBarColor or "green"
     settings.chatAutoThankYou = settings.chatAutoThankYou or false
     if settings.donationEmoteEnabled == nil then settings.donationEmoteEnabled = true end
     settings.thankYouMessages = settings.thankYouMessages or {"thanks!", "thank you", "ty (:"}
@@ -90,6 +93,7 @@ function Config.create(dependencies)
             userHop = settings.userHop == true,
             goalBarEnabled = settings.goalBarEnabled,
             goalBarTarget = settings.goalBarTarget,
+            goalBarColor = settings.goalBarColor,
             emotePlaying = settings.emotePlaying and true or false,
             chatAutoThankYou = settings.chatAutoThankYou,
             donationEmoteEnabled = settings.donationEmoteEnabled == true,
@@ -196,6 +200,12 @@ function Config.create(dependencies)
         if decoded.userHop ~= nil then settings.userHop = decoded.userHop == true end
         if decoded.goalBarEnabled ~= nil then settings.goalBarEnabled = decoded.goalBarEnabled end
         if decoded.goalBarTarget ~= nil then settings.goalBarTarget = tonumber(decoded.goalBarTarget) or settings.goalBarTarget end
+        if decoded.goalBarColor ~= nil then
+            local goalBarColor = tostring(decoded.goalBarColor):lower()
+            if GOAL_BAR_COLOR_NAMES[goalBarColor] then
+                settings.goalBarColor = goalBarColor
+            end
+        end
         if decoded.emotePlaying ~= nil then settings.emotePlaying = decoded.emotePlaying end
         if decoded.chatAutoThankYou ~= nil then settings.chatAutoThankYou = decoded.chatAutoThankYou end
         if decoded.donationEmoteEnabled ~= nil then settings.donationEmoteEnabled = decoded.donationEmoteEnabled == true end
