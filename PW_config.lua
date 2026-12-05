@@ -3,10 +3,6 @@ local LEGACY_DEFAULT_BOOTH_TEXT = '<font color="#3afdd6" face="Arial">💸i am s
 
 function Config.initializeSettings(settings, touchEnabled, defaultBoothText)
     settings.gamepassId = tostring(settings.gamepassId or "")
-    settings.donatePassId = tostring(settings.donatePassId or "1230653127")
-    settings.donateAmount = math.clamp(math.floor(tonumber(settings.donateAmount) or 10), 1, 10000)
-    settings.donateTargetUsername = tostring(settings.donateTargetUsername or "")
-    settings.autoDonateEnabled = settings.autoDonateEnabled == true
     settings.claimPrice = tostring(settings.claimPrice or "50")
     settings.autoClaimPendingRobux = settings.autoClaimPendingRobux == true
     settings.autoClaimDailyRewards = settings.autoClaimDailyRewards == true
@@ -66,10 +62,6 @@ function Config.create(dependencies)
             fpsLimit = settings.fpsLimit,
             boothPositionPreference = settings.boothPositionPreference,
             gamepassId = settings.gamepassId,
-            donatePassId = settings.donatePassId,
-            donateAmount = settings.donateAmount,
-            donateTargetUsername = settings.donateTargetUsername,
-            autoDonateEnabled = settings.autoDonateEnabled,
             claimPrice = settings.claimPrice,
             autoClaimPendingRobux = settings.autoClaimPendingRobux,
             autoClaimDailyRewards = settings.autoClaimDailyRewards == true,
@@ -154,10 +146,6 @@ function Config.create(dependencies)
             settings.boothPositionPreference = (boothPositionPreference == "front" or boothPositionPreference == "left" or boothPositionPreference == "right") and boothPositionPreference or "front"
         end
         if decoded.gamepassId ~= nil then settings.gamepassId = tostring(decoded.gamepassId) end
-        if decoded.donatePassId ~= nil then settings.donatePassId = tostring(decoded.donatePassId) end
-        if decoded.donateAmount ~= nil then settings.donateAmount = math.clamp(math.floor(tonumber(decoded.donateAmount) or settings.donateAmount), 1, 10000) end
-        if decoded.donateTargetUsername ~= nil then settings.donateTargetUsername = tostring(decoded.donateTargetUsername) end
-        if decoded.autoDonateEnabled ~= nil then settings.autoDonateEnabled = decoded.autoDonateEnabled == true end
         if decoded.claimPrice ~= nil then settings.claimPrice = tostring(decoded.claimPrice) end
         if decoded.autoClaimPendingRobux ~= nil then settings.autoClaimPendingRobux = decoded.autoClaimPendingRobux end
         if decoded.autoClaimDailyRewards ~= nil then settings.autoClaimDailyRewards = decoded.autoClaimDailyRewards == true end
