@@ -1244,9 +1244,11 @@ local donationJumpWorkerRunning = false
 local jumpPowerHumanoid = nil
 local jumpPowerBase = 0
 local jumpPowerBonus = 0
+SETTINGS.donationJumpActive = false
 
 local function clearDonationJumps()
     table.clear(donationJumpJobs)
+    SETTINGS.donationJumpActive = false
 end
 
 local function announceDonationJumps(message)
@@ -1262,6 +1264,7 @@ local function queueDonationJumps(amount)
     local jumps = math.floor(tonumber(amount) or 0)
     if not SETTINGS.jumpOnDonation or jumps <= 0 then return end
     table.insert(donationJumpJobs, {total = jumps, completed = 0})
+    SETTINGS.donationJumpActive = true
     if donationJumpWorkerRunning then return end
     donationJumpWorkerRunning = true
     task.spawn(function()
@@ -1296,9 +1299,12 @@ local function queueDonationJumps(amount)
                     if root and root:IsA("BasePart") then
                         pcall(function()
                             local velocity = root.AssemblyLinearVelocity
+                            local extraVelocity = math.max(0, targetPower - jumpPowerBase)
                             root.AssemblyLinearVelocity = Vector3.new(
-                                velocity.X, math.max(velocity.Y, targetPower), velocity.Z
+                                velocity.X, math.max(velocity.Y + extraVelocity, targetPower), velocity.Z
                             )
+                            humanoid.JumpPower = targetPower
+                            humanoid.JumpHeight = (targetPower * targetPower) / (2 * math.max(Workspace.Gravity, 1))
                         end)
                     end
                     if SETTINGS.jumpOnDonation and donationJumpJobs[1] == job then
@@ -1317,7 +1323,7 @@ local function queueDonationJumps(amount)
                     local waitStarted = os.clock()
                     while SETTINGS.jumpOnDonation and humanoid.Parent and humanoid.Health > 0
                         and humanoid.FloorMaterial == Enum.Material.Air
-                        and os.clock() - waitStarted < 10 do
+                        and os.clock() - waitStarted < 30 do
                         task.wait(0.1)
                     end
                     task.wait(0.15)
@@ -1334,6 +1340,7 @@ local function queueDonationJumps(amount)
             end
         end
         donationJumpWorkerRunning = false
+        SETTINGS.donationJumpActive = false
     end)
 end
 
