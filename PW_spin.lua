@@ -177,14 +177,18 @@ function Spin.create(dependencies)
                 if body.Parent then
                     body.AngularVelocity = Vector3.new(0, helicopterIdleSpinSpeed, 0)
                 end
-                pcall(function()
-                    root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                    root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-                end)
+                if not settings.donationJumpActive then
+                    pcall(function()
+                        root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                        root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+                    end)
+                end
                 task.wait()
             end
         end)
-        pcall(function() root.AssemblyLinearVelocity = Vector3.new(0, 0, 0) end)
+        if not settings.donationJumpActive then
+            pcall(function() root.AssemblyLinearVelocity = Vector3.new(0, 0, 0) end)
+        end
         return true
     end
 
@@ -753,7 +757,8 @@ function Spin.create(dependencies)
             while true do
                 task.wait(5)
                 local boothFeaturesEnabled = settings.spinSet or settings.robuxLap or settings.helicopterEnabled
-                if boothFeaturesEnabled and not currentHelicopterSpinTask and not currentLapTask then
+                if boothFeaturesEnabled and not settings.donationJumpActive
+                    and not currentHelicopterSpinTask and not currentLapTask then
                     local character = LocalPlayer.Character
                     local root = character and (character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso"))
                     local standsFolder = Workspace:FindFirstChild("Stands") or Workspace:FindFirstChild("stands")
