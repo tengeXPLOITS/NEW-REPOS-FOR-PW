@@ -248,19 +248,27 @@ function UI.create(dependencies)
                 text = Color3.fromRGB(235, 242, 247),
                 muted = Color3.fromRGB(178, 194, 208),
                 ice = Color3.fromRGB(164, 215, 240),
+                badge = Color3.fromRGB(74, 81, 92),
+                badgeText = Color3.fromRGB(219, 226, 232),
+                badgeEdge = Color3.fromRGB(118, 128, 141),
                 titleTop = Color3.fromRGB(69, 108, 139),
                 titleBottom = Color3.fromRGB(43, 70, 96),
             }
             local function buttonUsesActiveColor(button)
                 local text = string.upper(tostring(button.Text or ""))
-                return text == "ON" or text:match(": ON$") ~= nil
+                return button:GetAttribute("WinterSelected") == true or text == "ON" or text:match(": ON$") ~= nil
             end
             local function applyWinterStyle(object)
                 pcall(function()
                     if object:IsA("TextLabel") then
                         object.Font = UI_FONT
-                        object.TextColor3 = object.Name == "FeatureHint" and WINTER_COLORS.muted or WINTER_COLORS.text
-                        if object.BackgroundTransparency < 1 then object.BackgroundColor3 = WINTER_COLORS.surface end
+                        if object.Name == "LiveUsersTracker" then
+                            object.TextColor3 = WINTER_COLORS.badgeText
+                            object.BackgroundColor3 = WINTER_COLORS.badge
+                        else
+                            object.TextColor3 = object.Name == "FeatureHint" and WINTER_COLORS.muted or WINTER_COLORS.text
+                            if object.BackgroundTransparency < 1 then object.BackgroundColor3 = WINTER_COLORS.surface end
+                        end
                     elseif object:IsA("TextButton") then
                         object.Font = UI_FONT
                         object.TextColor3 = WINTER_COLORS.text
@@ -275,7 +283,7 @@ function UI.create(dependencies)
                     elseif object:IsA("Frame") and object.BackgroundTransparency < 1 then
                         object.BackgroundColor3 = object.Name == "MainFrame" and WINTER_COLORS.background or WINTER_COLORS.panel
                     elseif object:IsA("UIStroke") then
-                        object.Color = WINTER_COLORS.edge
+                        object.Color = object.Parent and object.Parent.Name == "LiveUsersTracker" and WINTER_COLORS.badgeEdge or WINTER_COLORS.edge
                     elseif object:IsA("UIGradient") then
                         if object.Parent and object.Parent.Name == "TitleBar" then
                             object.Color = ColorSequence.new(WINTER_COLORS.titleTop, WINTER_COLORS.titleBottom)
@@ -301,6 +309,10 @@ function UI.create(dependencies)
                     btn.TextSize = math.clamp(btn.TextSize, 15, 17)
                     local base = buttonUsesActiveColor(btn) and WINTER_COLORS.active or WINTER_COLORS.surface
                     btn.BackgroundColor3 = base
+                    btn:GetAttributeChangedSignal("WinterSelected"):Connect(function()
+                        base = buttonUsesActiveColor(btn) and WINTER_COLORS.active or WINTER_COLORS.surface
+                        btn.BackgroundColor3 = base
+                    end)
                     btn:GetPropertyChangedSignal("Text"):Connect(function()
                         task.defer(function()
                             if btn.Parent then
@@ -676,11 +688,11 @@ function UI.create(dependencies)
             liveUsersLabel.Name = "LiveUsersTracker"
             liveUsersLabel.Size = UDim2.new(0, 180, 0, 22)
             liveUsersLabel.Position = UDim2.new(1, -226, 0, 7)
-            liveUsersLabel.BackgroundColor3 = Color3.fromRGB(53, 61, 73)
+            liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
             liveUsersLabel.BorderSizePixel = 0
             liveUsersLabel.Font = Enum.Font.GothamSemibold
             liveUsersLabel.Text = "LIVE REGISTERED USERS: …"
-            liveUsersLabel.TextColor3 = Color3.fromRGB(225, 234, 245)
+            liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
             liveUsersLabel.TextSize = 9
             liveUsersLabel.ZIndex = 51
             liveUsersLabel.Parent = titleBar
@@ -688,7 +700,7 @@ function UI.create(dependencies)
             liveUsersCorner.CornerRadius = UDim.new(0, 6)
             liveUsersCorner.Parent = liveUsersLabel
             local liveUsersStroke = Instance.new("UIStroke")
-            liveUsersStroke.Color = Color3.fromRGB(90, 111, 137)
+            liveUsersStroke.Color = WINTER_COLORS.badgeEdge
             liveUsersStroke.Thickness = 1
             liveUsersStroke.Parent = liveUsersLabel
             titleLblTop.Size = UDim2.new(1, -250, 0, 36)
@@ -732,12 +744,12 @@ function UI.create(dependencies)
                         local stats = sendPresenceHeartbeat()
                         if stats and tonumber(stats.activeUiUsers) then
                             liveUsersLabel.Text = "LIVE REGISTERED USERS: " .. tostring(stats.activeUiUsers)
-                            liveUsersLabel.TextColor3 = Color3.fromRGB(225, 245, 232)
-                            liveUsersLabel.BackgroundColor3 = Color3.fromRGB(38, 82, 59)
+                            liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
+                            liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
                         else
                             liveUsersLabel.Text = "LIVE REGISTERED USERS: —"
-                            liveUsersLabel.TextColor3 = Color3.fromRGB(225, 234, 245)
-                            liveUsersLabel.BackgroundColor3 = Color3.fromRGB(53, 61, 73)
+                            liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
+                            liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
                         end
                         trackerBusy = false
                     end
@@ -941,8 +953,9 @@ function UI.create(dependencies)
                 for k,v in pairs(tabFrames) do v.Visible = false end
                 for k, btn in pairs(tabButtons) do
                     local isActive = (k == name)
-                    btn.BackgroundColor3 = isActive and Color3.fromRGB(58, 132, 84) or Color3.fromRGB(28,28,28)
-                    btn.TextColor3 = isActive and Color3.fromRGB(255,255,255) or Color3.fromRGB(220,220,220)
+                    btn:SetAttribute("WinterSelected", isActive)
+                    btn.BackgroundColor3 = isActive and WINTER_COLORS.active or WINTER_COLORS.surface
+                    btn.TextColor3 = WINTER_COLORS.text
                     btn.Font = UI_FONT
                     btn.TextSize = 15
                 end
