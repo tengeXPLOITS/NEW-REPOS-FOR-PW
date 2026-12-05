@@ -9,6 +9,14 @@ function UI.create(dependencies)
     local httpRequest = dependencies.httpRequest
     local UserInputService = assert(dependencies.UserInputService, "UserInputService is required")
     local SETTINGS = assert(dependencies.settings, "settings table is required")
+    local GOAL_BAR_COLOR_ORDER = {"green", "pink", "yellow", "blue", "red"}
+    local GOAL_BAR_COLORS = {
+        green = {label = "Green", rgb = "rgb(104,210,142)", swatch = Color3.fromRGB(104, 210, 142)},
+        pink = {label = "Pink", rgb = "rgb(243,147,200)", swatch = Color3.fromRGB(243, 147, 200)},
+        yellow = {label = "Yellow", rgb = "rgb(255,217,96)", swatch = Color3.fromRGB(255, 217, 96)},
+        blue = {label = "Blue", rgb = "rgb(112,182,246)", swatch = Color3.fromRGB(112, 182, 246)},
+        red = {label = "Red", rgb = "rgb(242,125,130)", swatch = Color3.fromRGB(242, 125, 130)},
+    }
     local ConfigModule = assert(dependencies.ConfigModule, "config module is required")
     local SpinFeature = assert(dependencies.SpinFeature, "spin feature is required")
     local DEFAULT_BOOTH_TEXT = assert(dependencies.defaultBoothText, "default booth text is required")
@@ -83,6 +91,7 @@ function UI.create(dependencies)
                         autoServerHop = autoServerHopEnabled,
                         goalBarEnabled = SETTINGS.goalBarEnabled,
                         goalBarTarget = SETTINGS.goalBarTarget,
+                        goalBarColor = SETTINGS.goalBarColor,
                     }
                 end,
                 applyRuntimeState = function(decoded)
@@ -101,6 +110,8 @@ function UI.create(dependencies)
                     end
                     if decoded.goalBarEnabled ~= nil then SETTINGS.goalBarEnabled = decoded.goalBarEnabled end
                     SETTINGS.goalBarTarget = tonumber(decoded.goalBarTarget) or SETTINGS.goalBarTarget
+                    local goalBarColor = tostring(decoded.goalBarColor or ""):lower()
+                    if GOAL_BAR_COLORS[goalBarColor] then SETTINGS.goalBarColor = goalBarColor end
                 end,
             })
 
@@ -179,6 +190,8 @@ function UI.create(dependencies)
                     if cfg.populationThreshold ~= nil then SETTINGS.populationThreshold = cfg.populationThreshold end
                     if cfg.goalBarEnabled ~= nil then SETTINGS.goalBarEnabled = cfg.goalBarEnabled end
                     if cfg.goalBarTarget ~= nil then SETTINGS.goalBarTarget = tonumber(cfg.goalBarTarget) end
+                    local goalBarColor = tostring(cfg.goalBarColor or ""):lower()
+                    if GOAL_BAR_COLORS[goalBarColor] then SETTINGS.goalBarColor = goalBarColor end
                     -- follow-on-donation setting removed from queued config
                     hopRangeText = cfg.hopRange or hopRangeText
                     SETTINGS.hopRange = hopRangeText
@@ -291,8 +304,14 @@ function UI.create(dependencies)
                         end
                     elseif object:IsA("TextButton") then
                         object.Font = UI_FONT
-                        object.TextColor3 = WINTER_COLORS.text
-                        object.BackgroundColor3 = buttonUsesActiveColor(object) and WINTER_COLORS.active or WINTER_COLORS.surface
+                        if object.Name == "GoalColorOption" then
+                            local color = GOAL_BAR_COLORS[object:GetAttribute("GoalBarColor")]
+                            object.TextColor3 = Color3.fromRGB(27, 34, 44)
+                            object.BackgroundColor3 = color and color.swatch or WINTER_COLORS.surface
+                        else
+                            object.TextColor3 = WINTER_COLORS.text
+                            object.BackgroundColor3 = buttonUsesActiveColor(object) and WINTER_COLORS.active or WINTER_COLORS.surface
+                        end
                     elseif object:IsA("TextBox") then
                         object.Font = UI_FONT
                         object.TextColor3 = WINTER_COLORS.text
@@ -303,7 +322,13 @@ function UI.create(dependencies)
                     elseif object:IsA("Frame") and object.BackgroundTransparency < 1 then
                         object.BackgroundColor3 = object.Name == "MainFrame" and WINTER_COLORS.background or WINTER_COLORS.panel
                     elseif object:IsA("UIStroke") then
-                        object.Color = object.Parent and object.Parent.Name == "LiveUsersTracker" and WINTER_COLORS.badgeEdge or WINTER_COLORS.edge
+                        if object.Parent and object.Parent.Name == "GoalColorOption" then
+                            local selected = object.Parent:GetAttribute("GoalColorSelected") == true
+                            object.Color = selected and WINTER_COLORS.text or WINTER_COLORS.edge
+                            object.Thickness = selected and 2 or 1
+                        else
+                            object.Color = object.Parent and object.Parent.Name == "LiveUsersTracker" and WINTER_COLORS.badgeEdge or WINTER_COLORS.edge
+                        end
                     elseif object:IsA("UIGradient") then
                         if object.Parent and object.Parent.Name == "TitleBar" then
                             object.Color = ColorSequence.new(WINTER_COLORS.titleTop, WINTER_COLORS.titleBottom)
@@ -1043,8 +1068,10 @@ function UI.create(dependencies)
                 local barCount = 27
                 local progress = math.clamp(raisedValue / target, 0, 1)
                 local filledCount = math.floor(progress * barCount)
-                return ("<font color='rgb(30,144,255)' face='LuckiestGuy'>GOAL %s</font><br /><stroke thickness='6' color='rgb(0,0,0)'><font size='17' face='GothamBlack'><font color='rgb(0,255,0)'>%s</font><font color='rgb(0,0,0)'>%s</font></font></stroke>"):format(
+                local color = GOAL_BAR_COLORS[SETTINGS.goalBarColor] or GOAL_BAR_COLORS.green
+                return ("GOAL %s<br /><stroke thickness='6' color='rgb(0,0,0)'><font size='17' face='GothamBlack'><font color='%s'>%s</font><font color='rgb(0,0,0)'>%s</font></font></stroke>"):format(
                     formatCompactGoal(target),
+                    color.rgb,
                     string.rep("|", filledCount),
                     string.rep("|", barCount - filledCount)
                 )
@@ -1069,7 +1096,14 @@ function UI.create(dependencies)
 
             -- Booth tab
             do
-                local boothFrame = tabFrames.Booth
+                local boothFrame = Instance.new("ScrollingFrame")
+                boothFrame.Name = "BoothScroll"
+                boothFrame.Size = UDim2.new(1, 0, 1, -12)
+                boothFrame.Position = UDim2.new(0, 0, 0, 6)
+                boothFrame.BackgroundTransparency = 1
+                boothFrame.ScrollBarThickness = 7
+                boothFrame.CanvasSize = UDim2.new(0, 0, 0, 530)
+                boothFrame.Parent = tabFrames.Booth
                 local title = Instance.new("TextLabel")
                 title.Size = UDim2.new(1, -20, 0, 28)
                 title.Position = UDim2.new(0, 10, 0, 10)
@@ -1267,6 +1301,62 @@ function UI.create(dependencies)
                 goalBarToggle.TextColor3 = Color3.new(1, 1, 1)
                 goalBarToggle.Parent = boothFrame
                 styleButton(goalBarToggle)
+
+                local goalColorLabel = Instance.new("TextLabel")
+                goalColorLabel.Size = UDim2.new(0, 180, 0, 22)
+                goalColorLabel.Position = UDim2.new(0, 10, 0, 446)
+                goalColorLabel.BackgroundTransparency = 1
+                goalColorLabel.Text = "Goal Bar Color"
+                goalColorLabel.TextXAlignment = Enum.TextXAlignment.Left
+                goalColorLabel.Font = UI_FONT
+                goalColorLabel.TextSize = 15
+                goalColorLabel.Parent = boothFrame
+
+                local goalColorButtons = {}
+                local function refreshGoalColorSelection()
+                    for colorName, button in pairs(goalColorButtons) do
+                        local selected = SETTINGS.goalBarColor == colorName
+                        button:SetAttribute("GoalColorSelected", selected)
+                        local stroke = button:FindFirstChildOfClass("UIStroke")
+                        if stroke then
+                            stroke.Color = selected and WINTER_COLORS.text or WINTER_COLORS.edge
+                            stroke.Thickness = selected and 2 or 1
+                        end
+                    end
+                end
+                for index, colorName in ipairs(GOAL_BAR_COLOR_ORDER) do
+                    local color = GOAL_BAR_COLORS[colorName]
+                    local button = Instance.new("TextButton")
+                    button.Name = "GoalColorOption"
+                    button.Size = UDim2.new(0, 64, 0, 30)
+                    button.Position = UDim2.new(0, 10 + (index - 1) * 72, 0, 475)
+                    button.Text = color.label
+                    button.Font = UI_FONT
+                    button.TextSize = 14
+                    button.TextColor3 = Color3.fromRGB(27, 34, 44)
+                    button.BackgroundColor3 = color.swatch
+                    button.AutoButtonColor = false
+                    button:SetAttribute("GoalBarColor", colorName)
+                    button:SetAttribute("GoalColorSelected", SETTINGS.goalBarColor == colorName)
+                    button.Parent = boothFrame
+                    local corner = Instance.new("UICorner")
+                    corner.CornerRadius = UDim.new(0, 7)
+                    corner.Parent = button
+                    local stroke = Instance.new("UIStroke")
+                    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                    stroke.Parent = button
+                    goalColorButtons[colorName] = button
+                    button.MouseButton1Click:Connect(function()
+                        SETTINGS.goalBarColor = colorName
+                        refreshGoalColorSelection()
+                        pcall(SaveSettings)
+                        local raisedValue = getLocalRaisedValue()
+                        if hasGoalBarTarget() and raisedValue ~= nil then
+                            publishBoothProgress(raisedValue)
+                        end
+                    end)
+                end
+                refreshGoalColorSelection()
 
                 local goalMonitorRunning = false
                 local lastGoalRaised = nil
