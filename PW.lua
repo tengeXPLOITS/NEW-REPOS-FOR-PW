@@ -1239,34 +1239,80 @@ local function hookPlayer(player)
     end)
 end
 
-local donationJumpQueue = 0
+local donationJumpJobs = {}
 local donationJumpWorkerRunning = false
+local jumpPowerHumanoid = nil
+local jumpPowerBase = 0
+local jumpPowerBonus = 0
 
 local function clearDonationJumps()
-    donationJumpQueue = 0
+    table.clear(donationJumpJobs)
+end
+
+local function announceDonationJumps(message)
+    task.spawn(function()
+        local sent, sendError = sendChatMessage(message)
+        if not sent then
+            warn("[PLS WAIT] Could not send donation jump update:", sendError)
+        end
+    end)
 end
 
 local function queueDonationJumps(amount)
     local jumps = math.floor(tonumber(amount) or 0)
     if not SETTINGS.jumpOnDonation or jumps <= 0 then return end
-    donationJumpQueue = donationJumpQueue + jumps
+    table.insert(donationJumpJobs, {total = jumps, completed = 0})
     if donationJumpWorkerRunning then return end
     donationJumpWorkerRunning = true
     task.spawn(function()
-        while SETTINGS.jumpOnDonation and donationEnabled and donationJumpQueue > 0 do
+        while SETTINGS.jumpOnDonation and donationEnabled and #donationJumpJobs > 0 do
+            local job = donationJumpJobs[1]
             local character = LocalPlayer.Character
             local humanoid = character and character:FindFirstChildOfClass("Humanoid")
             if humanoid and humanoid.Health > 0 and not humanoid.Sit
                 and humanoid.FloorMaterial ~= Enum.Material.Air then
+                if jumpPowerHumanoid ~= humanoid then
+                    jumpPowerHumanoid = humanoid
+                    local gravity = math.max(Workspace.Gravity, 1)
+                    jumpPowerBase = humanoid.UseJumpPower and humanoid.JumpPower
+                        or math.sqrt(2 * gravity * math.max(humanoid.JumpHeight, 0))
+                    jumpPowerBase = math.max(jumpPowerBase, 1)
+                    jumpPowerBonus = 0
+                end
+                local nextBonus = jumpPowerBonus + 1
+                local targetPower = math.min(jumpPowerBase + nextBonus, 1000)
                 local previousPower = humanoid.JumpPower
+                local previousHeight = humanoid.JumpHeight
                 local jumped, jumpError = pcall(function()
-                    humanoid.UseJumpPower = true
-                    humanoid.JumpPower = previousPower + 1
+                    humanoid.JumpPower = targetPower
+                    humanoid.JumpHeight = (targetPower * targetPower) / (2 * math.max(Workspace.Gravity, 1))
                     humanoid.Jump = true
                     humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
                 end)
                 if jumped then
-                    donationJumpQueue = donationJumpQueue - 1
+                    jumpPowerBonus = nextBonus
+                    task.wait()
+                    local root = humanoid.RootPart or character:FindFirstChild("HumanoidRootPart")
+                    if root and root:IsA("BasePart") then
+                        pcall(function()
+                            local velocity = root.AssemblyLinearVelocity
+                            root.AssemblyLinearVelocity = Vector3.new(
+                                velocity.X, math.max(velocity.Y, targetPower), velocity.Z
+                            )
+                        end)
+                    end
+                    if SETTINGS.jumpOnDonation and donationJumpJobs[1] == job then
+                        job.completed = job.completed + 1
+                        if job.total >= 10 and job.completed == math.floor(job.total / 2) then
+                            announceDonationJumps(("That's %d jumps, continuing.."):format(job.completed))
+                        end
+                        if job.completed >= job.total then
+                            table.remove(donationJumpJobs, 1)
+                            announceDonationJumps(("There, I jumped %d %s."):format(
+                                job.total, job.total == 1 and "time" or "times"
+                            ))
+                        end
+                    end
                     task.wait(0.2)
                     local waitStarted = os.clock()
                     while SETTINGS.jumpOnDonation and humanoid.Parent and humanoid.Health > 0
@@ -1276,7 +1322,10 @@ local function queueDonationJumps(amount)
                     end
                     task.wait(0.15)
                 else
-                    pcall(function() humanoid.JumpPower = previousPower end)
+                    pcall(function()
+                        humanoid.JumpPower = previousPower
+                        humanoid.JumpHeight = previousHeight
+                    end)
                     warn("[PLS WAIT] Donation jump failed:", jumpError)
                     task.wait(0.5)
                 end
