@@ -3,6 +3,7 @@ local LEGACY_DEFAULT_BOOTH_TEXT = '<font color="#3afdd6" face="Arial">💸i am s
 local GOAL_BAR_COLOR_NAMES = {green = true, pink = true, yellow = true, blue = true, red = true}
 
 function Config.initializeSettings(settings, touchEnabled, defaultBoothText)
+    settings.serverJoinAlerts = settings.serverJoinAlerts == true
     settings.gamepassId = tostring(settings.gamepassId or "")
     settings.claimPrice = tostring(settings.claimPrice or "50")
     settings.autoClaimPendingRobux = settings.autoClaimPendingRobux == true
@@ -63,6 +64,7 @@ function Config.create(dependencies)
 
         local data = {
             webhookToggle = settings.webhookToggle,
+            serverJoinAlerts = settings.serverJoinAlerts == true,
             webhookUrl = settings.webhookUrl,
             fpsLimit = settings.fpsLimit,
             boothPositionPreference = settings.boothPositionPreference,
@@ -144,6 +146,7 @@ function Config.create(dependencies)
         end
 
         if decoded.webhookToggle ~= nil then settings.webhookToggle = decoded.webhookToggle end
+        if decoded.serverJoinAlerts ~= nil then settings.serverJoinAlerts = decoded.serverJoinAlerts == true end
         settings.webhookUrl = decoded.webhookUrl or settings.webhookUrl
         if decoded.fpsLimit ~= nil then
             local fpsLimit = tonumber(decoded.fpsLimit)
