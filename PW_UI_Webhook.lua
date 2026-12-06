@@ -382,41 +382,6 @@ function Module.create(context)
                     notify("Donation Test", "Test donation event sent.", 4)
                 end)
 
-                if context.serverJoinAlertsAvailable then
-                    local joinLabel = Instance.new("TextLabel")
-                    joinLabel.Size = UDim2.new(0, 200, 0, 24)
-                    joinLabel.Position = UDim2.new(0, 10, 0, 294)
-                    joinLabel.BackgroundTransparency = 1
-                    joinLabel.Text = "Server Join Alerts"
-                    joinLabel.TextXAlignment = Enum.TextXAlignment.Left
-                    joinLabel.TextSize = 15
-                    joinLabel.Parent = frame
-
-                    local joinToggle = Instance.new("TextButton")
-                    joinToggle.Size = UDim2.new(0, 70, 0, 24)
-                    joinToggle.Position = UDim2.new(0, 220, 0, 294)
-                    joinToggle.Text = SETTINGS.serverJoinAlerts and "ON" or "OFF"
-                    joinToggle.Parent = frame
-                    styleButton(joinToggle)
-                    joinToggle.MouseButton1Click:Connect(function()
-                        SETTINGS.serverJoinAlerts = not SETTINGS.serverJoinAlerts
-                        joinToggle.Text = SETTINGS.serverJoinAlerts and "ON" or "OFF"
-                        pcall(SaveSettings)
-                    end)
-
-                    local joinHint = Instance.new("TextLabel")
-                    joinHint.Name = "FeatureHint"
-                    joinHint.Size = UDim2.new(1, -20, 0, 36)
-                    joinHint.Position = UDim2.new(0, 10, 0, 324)
-                    joinHint.BackgroundTransparency = 1
-                    joinHint.Text = "Sends joined Roblox usernames to the UI developer's private alert. Off by default."
-                    joinHint.TextWrapped = true
-                    joinHint.TextXAlignment = Enum.TextXAlignment.Left
-                    joinHint.TextYAlignment = Enum.TextYAlignment.Top
-                    joinHint.TextSize = 13
-                    joinHint.Parent = frame
-                end
-
 
 
             end
