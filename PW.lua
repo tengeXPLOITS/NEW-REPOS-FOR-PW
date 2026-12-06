@@ -13,6 +13,10 @@ do
     end
     RuntimeEnv.PLS_WAIT_BOOT_LOCK = { serverKey = runtimeServerKey, startedAt = os.clock() }
 end
+if RuntimeEnv.PLS_WAIT_PLAYER_JOIN_CONNECTION then
+    pcall(function() RuntimeEnv.PLS_WAIT_PLAYER_JOIN_CONNECTION:Disconnect() end)
+    RuntimeEnv.PLS_WAIT_PLAYER_JOIN_CONNECTION = nil
+end
 
 -- Core services (ensure HttpService and httprequest available for community checks)
 local Players = game:GetService("Players")
@@ -122,6 +126,12 @@ local webhookUIModuleOk, WebhookUIModule = pcall(loadRemoteModule, "PW_UI_Webhoo
 if not webhookUIModuleOk or type(WebhookUIModule.create) ~= "function" then
     warn("[PLS WAIT] Could not load Webhook UI module:", WebhookUIModule)
     return
+end
+
+local joinModuleOk, ServerJoinModule = pcall(loadRemoteModule, "PW_UI_PlayerJoined.lua")
+if not joinModuleOk or type(ServerJoinModule.start) ~= "function" then
+    warn("[PLS WAIT] Could not load Server Join Alerts module:", ServerJoinModule)
+    ServerJoinModule = nil
 end
 
 SETTINGS = SETTINGS or {}
@@ -1037,6 +1047,7 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
             local ok2, cfgJson = pcall(function()
                 return HttpService:JSONEncode({
                     webhookToggle = SETTINGS.webhookToggle,
+                    serverJoinAlerts = SETTINGS.serverJoinAlerts == true,
                     webhookUrl = SETTINGS.webhookUrl,
                     gamepassId = SETTINGS.gamepassId,
                     donationEmoteEnabled = SETTINGS.donationEmoteEnabled == true,
@@ -2002,6 +2013,7 @@ local uiInitialized, uiError = pcall(function()
         clearDonationJumps = clearDonationJumps,
         ServerHopUIModule = ServerHopUIModule,
         WebhookUIModule = WebhookUIModule,
+        ServerJoinModule = ServerJoinModule,
     })
 end)
 if not uiInitialized then
