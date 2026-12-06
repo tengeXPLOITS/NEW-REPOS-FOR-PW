@@ -272,20 +272,20 @@ function UI.create(dependencies)
             -- Provide a small UI helper used by buttons
             local UI_FONT = Enum.Font.BuilderSansBold
             local WINTER_COLORS = {
-                background = Color3.fromRGB(29, 39, 53),
-                panel = Color3.fromRGB(38, 52, 70),
-                surface = Color3.fromRGB(52, 70, 91),
-                input = Color3.fromRGB(42, 57, 76),
-                active = Color3.fromRGB(76, 130, 162),
-                edge = Color3.fromRGB(112, 151, 178),
-                text = Color3.fromRGB(235, 242, 247),
-                muted = Color3.fromRGB(178, 194, 208),
-                ice = Color3.fromRGB(164, 215, 240),
-                badge = Color3.fromRGB(74, 81, 92),
-                badgeText = Color3.fromRGB(219, 226, 232),
-                badgeEdge = Color3.fromRGB(118, 128, 141),
-                titleTop = Color3.fromRGB(69, 108, 139),
-                titleBottom = Color3.fromRGB(43, 70, 96),
+                background = Color3.fromRGB(20, 26, 35),
+                panel = Color3.fromRGB(30, 38, 50),
+                surface = Color3.fromRGB(42, 54, 69),
+                input = Color3.fromRGB(25, 33, 44),
+                active = Color3.fromRGB(56, 105, 137),
+                edge = Color3.fromRGB(76, 96, 114),
+                text = Color3.fromRGB(238, 244, 248),
+                muted = Color3.fromRGB(167, 186, 200),
+                ice = Color3.fromRGB(143, 211, 241),
+                badge = Color3.fromRGB(55, 62, 72),
+                badgeText = Color3.fromRGB(220, 227, 232),
+                badgeEdge = Color3.fromRGB(95, 108, 120),
+                titleTop = Color3.fromRGB(49, 84, 107),
+                titleBottom = Color3.fromRGB(31, 56, 76),
             }
             local function buttonUsesActiveColor(button)
                 local text = string.upper(tostring(button.Text or ""))
@@ -299,7 +299,7 @@ function UI.create(dependencies)
                             object.TextColor3 = WINTER_COLORS.badgeText
                             object.BackgroundColor3 = WINTER_COLORS.badge
                         else
-                            object.TextColor3 = object.Name == "FeatureHint" and WINTER_COLORS.muted or WINTER_COLORS.text
+                            object.TextColor3 = (object.Name == "FeatureHint" or object.Name == "SidebarTitle") and WINTER_COLORS.muted or WINTER_COLORS.text
                             if object.BackgroundTransparency < 1 then object.BackgroundColor3 = WINTER_COLORS.surface end
                         end
                     elseif object:IsA("TextButton") then
@@ -320,14 +320,17 @@ function UI.create(dependencies)
                     elseif object:IsA("ImageButton") then
                         object.BackgroundColor3 = WINTER_COLORS.background
                     elseif object:IsA("Frame") and object.BackgroundTransparency < 1 then
-                        object.BackgroundColor3 = object.Name == "MainFrame" and WINTER_COLORS.background or WINTER_COLORS.panel
+                        object.BackgroundColor3 = object.Name == "MainFrame" and WINTER_COLORS.background
+                            or object.Name == "TabAccent" and WINTER_COLORS.ice or WINTER_COLORS.panel
                     elseif object:IsA("UIStroke") then
                         if object.Parent and object.Parent.Name == "GoalColorOption" then
                             local selected = object.Parent:GetAttribute("GoalColorSelected") == true
                             object.Color = selected and WINTER_COLORS.text or WINTER_COLORS.edge
                             object.Thickness = selected and 2 or 1
                         else
-                            object.Color = object.Parent and object.Parent.Name == "LiveUsersTracker" and WINTER_COLORS.badgeEdge or WINTER_COLORS.edge
+                            object.Color = object.Parent and object.Parent.Name == "LiveUsersTracker" and WINTER_COLORS.badgeEdge
+                                or object.Parent and object.Parent.Name == "TabButton" and object.Parent:GetAttribute("WinterSelected") and WINTER_COLORS.ice
+                                or WINTER_COLORS.edge
                         end
                     elseif object:IsA("UIGradient") then
                         if object.Parent and object.Parent.Name == "TitleBar" then
@@ -366,10 +369,10 @@ function UI.create(dependencies)
                             end
                         end)
                     end)
-                    local corner = Instance.new("UICorner")
-                    corner.CornerRadius = UDim.new(0,7)
+                    local corner = btn:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
+                    corner.CornerRadius = UDim.new(0, (btn.Text == "ON" or btn.Text == "OFF") and 12 or 6)
                     corner.Parent = btn
-                    local stroke = Instance.new("UIStroke")
+                    local stroke = btn:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
                     stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
                     stroke.Thickness = 1
                     stroke.Transparency = 0.18
@@ -671,10 +674,10 @@ function UI.create(dependencies)
             togLabel.Parent = uiToggle
             uiToggle.Visible = true
 
-            -- Glassy admin-panel style layout (smaller width for compact UI)
-            local MAIN_W, MAIN_H = 600, 470
-            local LEFT_W = 180
-            local GAP = 16
+            -- Compact window with a tab rail and a separate control panel.
+            local MAIN_W, MAIN_H = 620, 500
+            local LEFT_W = 150
+            local GAP = 12
             local mainFrame = Instance.new("Frame")
             mainFrame.Name = "MainFrame"
             mainFrame.Size = UDim2.new(0, MAIN_W, 0, MAIN_H)
@@ -692,8 +695,8 @@ function UI.create(dependencies)
             pcall(function()
                 local cam = workspace and workspace.CurrentCamera
                 local vs = (cam and cam.ViewportSize) or Vector2.new(1280,720)
-                local scale = math.min(vs.X / 1280, vs.Y / 720)
-                scale = math.clamp(scale, 0.7, 1)
+                local scale = math.min((vs.X - 24) / MAIN_W, (vs.Y - 24) / MAIN_H, 1)
+                scale = math.clamp(scale, 0.45, 1)
                 uiScale.Scale = scale
             end)
             -- Title bar (draggable on PC and mobile)
@@ -919,56 +922,113 @@ function UI.create(dependencies)
                 end)
             end
             local mainCorner = Instance.new("UICorner")
-            mainCorner.CornerRadius = UDim.new(0,12)
+            mainCorner.CornerRadius = UDim.new(0,9)
             mainCorner.Parent = mainFrame
+            local mainStroke = Instance.new("UIStroke")
+            mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            mainStroke.Color = WINTER_COLORS.edge
+            mainStroke.Thickness = 1
+            mainStroke.Parent = mainFrame
 
             -- Decorative squiggle layers removed per user request
 
             -- Left menu column
             local leftCol = Instance.new("Frame")
             leftCol.Name = "LeftCol"
-            leftCol.Size = UDim2.new(0, LEFT_W, 1, -20)
+            leftCol.Size = UDim2.new(0, LEFT_W, 1, -60)
             -- lower left column so the titlebar doesn't overlap the first button
             leftCol.Position = UDim2.new(0, GAP, 0, 48)
-            leftCol.BackgroundTransparency = 1
+            leftCol.BackgroundColor3 = WINTER_COLORS.panel
+            leftCol.BackgroundTransparency = 0
             leftCol.Parent = mainFrame
-            -- old left-column title removed (we use the draggable title bar)
+            local leftCorner = Instance.new("UICorner")
+            leftCorner.CornerRadius = UDim.new(0, 7)
+            leftCorner.Parent = leftCol
+            local leftStroke = Instance.new("UIStroke")
+            leftStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            leftStroke.Color = WINTER_COLORS.edge
+            leftStroke.Thickness = 1
+            leftStroke.Parent = leftCol
 
             -- left menu buttons (use UIListLayout for stable layout)
             local leftList = Instance.new("UIListLayout")
             leftList.SortOrder = Enum.SortOrder.LayoutOrder
-            leftList.Padding = UDim.new(0, 12)
+            leftList.Padding = UDim.new(0, 7)
             leftList.HorizontalAlignment = Enum.HorizontalAlignment.Center
             leftList.VerticalAlignment = Enum.VerticalAlignment.Top
             leftList.Parent = leftCol
+            local sidebarTitle = Instance.new("TextLabel")
+            sidebarTitle.Name = "SidebarTitle"
+            sidebarTitle.Size = UDim2.new(1, -16, 0, 23)
+            sidebarTitle.LayoutOrder = 0
+            sidebarTitle.BackgroundTransparency = 1
+            sidebarTitle.Text = "MENU"
+            sidebarTitle.Font = UI_FONT
+            sidebarTitle.TextSize = 11
+            sidebarTitle.TextXAlignment = Enum.TextXAlignment.Left
+            sidebarTitle.TextColor3 = WINTER_COLORS.muted
+            sidebarTitle.Parent = leftCol
+            local sidebarPadding = Instance.new("UIPadding")
+            sidebarPadding.PaddingLeft = UDim.new(0, 12)
+            sidebarPadding.Parent = sidebarTitle
 
             local menu = { {key="Booth", text="Booth"}, {key="Main", text="Main"}, {key="Extra", text="Extra"}, {key="ServerHop", text="Server Hop"}, {key="Webhook", text="Webhook"}, {key="Chat", text="Chat"} }
             local tabButtons = {}
             local tabFrames = {}
             for i, item in ipairs(menu) do
                 local btn = Instance.new("TextButton")
-                btn.Size = UDim2.new(1, -12, 0, 40)
+                btn.Name = "TabButton"
+                btn.Size = UDim2.new(1, -16, 0, 36)
                 btn.LayoutOrder = i
-                btn.Text = item.text
+                btn.Text = ""
                 btn.Font = UI_FONT
                 btn.TextSize = 15
                 btn.TextColor3 = Color3.fromRGB(220,220,220)
-                btn.TextXAlignment = Enum.TextXAlignment.Center
+                btn.TextXAlignment = Enum.TextXAlignment.Left
                 btn.BackgroundColor3 = Color3.fromRGB(28,28,28)
                 btn.AutoButtonColor = false
-                local corner = Instance.new("UICorner") corner.Parent = btn
+                local tabText = Instance.new("TextLabel")
+                tabText.Name = "TabText"
+                tabText.Size = UDim2.new(1, -22, 1, 0)
+                tabText.Position = UDim2.new(0, 17, 0, 0)
+                tabText.BackgroundTransparency = 1
+                tabText.Text = item.text
+                tabText.Font = UI_FONT
+                tabText.TextSize = 15
+                tabText.TextXAlignment = Enum.TextXAlignment.Left
+                tabText.TextColor3 = WINTER_COLORS.text
+                tabText.Parent = btn
+                local tabAccent = Instance.new("Frame")
+                tabAccent.Name = "TabAccent"
+                tabAccent.Size = UDim2.new(0, 3, 1, -12)
+                tabAccent.Position = UDim2.new(0, 5, 0, 6)
+                tabAccent.BackgroundColor3 = WINTER_COLORS.ice
+                tabAccent.BorderSizePixel = 0
+                tabAccent.Visible = false
+                tabAccent.Parent = btn
                 btn.Parent = leftCol
-                styleButton(btn, Color3.fromRGB(78, 214, 120))
+                styleButton(btn)
                 tabButtons[item.key] = btn
 
                 local frame = Instance.new("Frame")
-                local rightW = MAIN_W - LEFT_W - (GAP * 2)
-                frame.Size = UDim2.new(0, rightW, 1, -24)
+                frame.Name = item.key .. "TabPanel"
+                local rightX = LEFT_W + (GAP * 2)
+                local rightW = MAIN_W - rightX - GAP
+                frame.Size = UDim2.new(0, rightW, 1, -60)
                 -- right-side frames aligned below titlebar
-                frame.Position = UDim2.new(0, LEFT_W + GAP, 0, 48)
-                frame.BackgroundTransparency = 1
+                frame.Position = UDim2.new(0, rightX, 0, 48)
+                frame.BackgroundColor3 = WINTER_COLORS.panel
+                frame.BackgroundTransparency = 0
                 frame.Visible = (item.key == "Main")
                 frame.Parent = mainFrame
+                local panelCorner = Instance.new("UICorner")
+                panelCorner.CornerRadius = UDim.new(0, 7)
+                panelCorner.Parent = frame
+                local panelStroke = Instance.new("UIStroke")
+                panelStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                panelStroke.Color = WINTER_COLORS.edge
+                panelStroke.Thickness = 1
+                panelStroke.Parent = frame
                 tabFrames[item.key] = frame
             end
 
@@ -1003,6 +1063,10 @@ function UI.create(dependencies)
                     btn.TextColor3 = WINTER_COLORS.text
                     btn.Font = UI_FONT
                     btn.TextSize = 15
+                    local accent = btn:FindFirstChild("TabAccent")
+                    if accent then accent.Visible = isActive end
+                    local stroke = btn:FindFirstChildOfClass("UIStroke")
+                    if stroke then stroke.Color = isActive and WINTER_COLORS.ice or WINTER_COLORS.edge end
                 end
                 tabFrames[name].Visible = true
             end
