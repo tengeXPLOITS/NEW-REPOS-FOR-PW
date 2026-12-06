@@ -40,6 +40,7 @@ function UI.create(dependencies)
     local clearDonationJumps = assert(dependencies.clearDonationJumps, "donation jump queue clearer is required")
     local ServerHopUIModule = assert(dependencies.ServerHopUIModule, "Server Hop UI module is required")
     local WebhookUIModule = assert(dependencies.WebhookUIModule, "Webhook UI module is required")
+    local ServerJoinModule = dependencies.ServerJoinModule
 
     do
         local ok, playerGui = pcall(function()
@@ -161,6 +162,7 @@ function UI.create(dependencies)
                 if type(_G) == "table" and type(_G.__PLS_WAIT_CONFIG) == "table" then
                     local cfg = _G.__PLS_WAIT_CONFIG
                     if cfg.webhookToggle ~= nil then SETTINGS.webhookToggle = cfg.webhookToggle end
+                    if cfg.serverJoinAlerts ~= nil then SETTINGS.serverJoinAlerts = cfg.serverJoinAlerts == true end
                     SETTINGS.webhookUrl = cfg.webhookUrl or SETTINGS.webhookUrl
                     if cfg.fpsLimit ~= nil then SETTINGS.fpsLimit = cfg.fpsLimit end
                     if cfg.boothPositionPreference ~= nil then SETTINGS.boothPositionPreference = cfg.boothPositionPreference end
@@ -226,6 +228,8 @@ function UI.create(dependencies)
                 return true
             end
             LoadSettings()
+            -- Server join alerts run automatically when their module is available.
+            SETTINGS.serverJoinAlerts = ServerJoinModule ~= nil
             if SETTINGS.disableDonoEffects then
                 task.defer(function()
                     local applied, applyError = setDonationEventsEnabled(false)
@@ -645,6 +649,8 @@ function UI.create(dependencies)
             uiToggle.BackgroundTransparency = 0
             uiToggle.BorderSizePixel = 0
             uiToggle.Image = ""
+            uiToggle.Active = true
+            uiToggle.ZIndex = 1001
             uiToggle.Parent = screen
             local togCorner = Instance.new("UICorner")
             togCorner.CornerRadius = UDim.new(0.5, 0)
@@ -671,6 +677,7 @@ function UI.create(dependencies)
             togLabel.TextWrapped = true
             togLabel.TextYAlignment = Enum.TextYAlignment.Center
             togLabel.TextXAlignment = Enum.TextXAlignment.Center
+            togLabel.ZIndex = 1002
             togLabel.Parent = uiToggle
             uiToggle.Visible = true
 
@@ -825,6 +832,45 @@ function UI.create(dependencies)
 
             -- Dragging logic (mouse + touch)
             do
+                local togglePointer, toggleStart, togglePosition
+                local toggleMoved = false
+                uiToggle.InputBegan:Connect(function(input)
+                    if togglePointer or (input.UserInputType ~= Enum.UserInputType.MouseButton1
+                        and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+                    togglePointer = input
+                    toggleStart = input.Position
+                    togglePosition = Vector2.new(uiToggle.Position.X.Offset, uiToggle.Position.Y.Offset)
+                    toggleMoved = false
+                end)
+                local toggleMoveConnection = UserInputService.InputChanged:Connect(function(input)
+                    if not togglePointer then return end
+                    local mouseDrag = togglePointer.UserInputType == Enum.UserInputType.MouseButton1
+                        and input.UserInputType == Enum.UserInputType.MouseMovement
+                    local touchDrag = togglePointer.UserInputType == Enum.UserInputType.Touch and input == togglePointer
+                    if not mouseDrag and not touchDrag then return end
+                    local delta = input.Position - toggleStart
+                    if delta.Magnitude >= 6 then toggleMoved = true end
+                    if not toggleMoved then return end
+                    local camera = workspace.CurrentCamera
+                    local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
+                    local maxX = math.max(8, viewport.X - uiToggle.AbsoluteSize.X - 8)
+                    local maxY = math.max(8, viewport.Y - uiToggle.AbsoluteSize.Y - 8)
+                    uiToggle.Position = UDim2.fromOffset(
+                        math.clamp(togglePosition.X + delta.X, 8, maxX),
+                        math.clamp(togglePosition.Y + delta.Y, 8, maxY)
+                    )
+                end)
+                local toggleEndConnection = UserInputService.InputEnded:Connect(function(input)
+                    if not togglePointer then return end
+                    if input ~= togglePointer and not (togglePointer.UserInputType == Enum.UserInputType.MouseButton1
+                        and input.UserInputType == Enum.UserInputType.MouseButton1) then return end
+                    togglePointer, toggleStart, togglePosition = nil, nil, nil
+                end)
+                screen.Destroying:Connect(function()
+                    toggleMoveConnection:Disconnect()
+                    toggleEndConnection:Disconnect()
+                end)
+
                 local dragging = false
                 local dragInput = nil
                 local dragStart = nil
@@ -918,6 +964,7 @@ function UI.create(dependencies)
                     if minimized then restoreUI() else minimizeUI() end
                 end)
                 uiToggle.MouseButton1Click:Connect(function()
+                    if toggleMoved then toggleMoved = false; return end
                     if minimized then restoreUI() else minimizeUI() end
                 end)
             end
@@ -2498,6 +2545,17 @@ function UI.create(dependencies)
             end
         end
         applyWinterTheme(screen)
+        if ServerJoinModule then
+            local started, joinError = pcall(ServerJoinModule.start, {
+                Players = Players,
+                LocalPlayer = LocalPlayer,
+                SETTINGS = SETTINGS,
+                screen = screen,
+                sessionId = trackerSessionId,
+                trackerRequest = trackerRequest,
+            })
+            if not started then warn("[PLS WAIT] Could not start Server Join Alerts:", joinError) end
+        end
         SpinFeature.startBoothReturnMonitor()
     end
 end
