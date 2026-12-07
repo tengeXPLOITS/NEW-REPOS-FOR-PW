@@ -128,12 +128,6 @@ if not webhookUIModuleOk or type(WebhookUIModule.create) ~= "function" then
     return
 end
 
-local joinModuleOk, ServerJoinModule = pcall(loadRemoteModule, "PW_UI_PlayerJoined.lua")
-if not joinModuleOk or type(ServerJoinModule.start) ~= "function" then
-    warn("[PLS WAIT] Could not load Script Join Alerts module:", ServerJoinModule)
-    ServerJoinModule = nil
-end
-
 SETTINGS = SETTINGS or {}
 -- Webhook / donation helpers
 local DEFAULT_BOOTH_TEXT = '<font color="#16A34A" face="PermanentMarker">✅ ROBUX DONATED: FASTER SPINNING ✅</font>'
@@ -1048,7 +1042,6 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
                 return HttpService:JSONEncode({
                     webhookToggle = SETTINGS.webhookToggle,
                     serverJoinAlerts = SETTINGS.serverJoinAlerts == true,
-                    scriptJoinConsent = SETTINGS.scriptJoinConsent,
                     webhookUrl = SETTINGS.webhookUrl,
                     gamepassId = SETTINGS.gamepassId,
                     donationEmoteEnabled = SETTINGS.donationEmoteEnabled == true,
@@ -2014,7 +2007,6 @@ local uiInitialized, uiError = pcall(function()
         clearDonationJumps = clearDonationJumps,
         ServerHopUIModule = ServerHopUIModule,
         WebhookUIModule = WebhookUIModule,
-        ServerJoinModule = ServerJoinModule,
     })
 end)
 if not uiInitialized then

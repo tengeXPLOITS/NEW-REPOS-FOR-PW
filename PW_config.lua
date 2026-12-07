@@ -4,7 +4,6 @@ local GOAL_BAR_COLOR_NAMES = {green = true, pink = true, yellow = true, blue = t
 
 function Config.initializeSettings(settings, touchEnabled, defaultBoothText)
     settings.serverJoinAlerts = settings.serverJoinAlerts == true
-    if type(settings.scriptJoinConsent) ~= "boolean" then settings.scriptJoinConsent = nil end
     settings.gamepassId = tostring(settings.gamepassId or "")
     settings.claimPrice = tostring(settings.claimPrice or "50")
     settings.autoClaimPendingRobux = settings.autoClaimPendingRobux == true
@@ -66,7 +65,6 @@ function Config.create(dependencies)
         local data = {
             webhookToggle = settings.webhookToggle,
             serverJoinAlerts = settings.serverJoinAlerts == true,
-            scriptJoinConsent = settings.scriptJoinConsent,
             webhookUrl = settings.webhookUrl,
             fpsLimit = settings.fpsLimit,
             boothPositionPreference = settings.boothPositionPreference,
@@ -149,7 +147,6 @@ function Config.create(dependencies)
 
         if decoded.webhookToggle ~= nil then settings.webhookToggle = decoded.webhookToggle end
         if decoded.serverJoinAlerts ~= nil then settings.serverJoinAlerts = decoded.serverJoinAlerts == true end
-        if type(decoded.scriptJoinConsent) == "boolean" then settings.scriptJoinConsent = decoded.scriptJoinConsent end
         settings.webhookUrl = decoded.webhookUrl or settings.webhookUrl
         if decoded.fpsLimit ~= nil then
             local fpsLimit = tonumber(decoded.fpsLimit)

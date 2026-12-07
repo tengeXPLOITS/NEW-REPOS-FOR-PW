@@ -40,7 +40,6 @@ function UI.create(dependencies)
     local clearDonationJumps = assert(dependencies.clearDonationJumps, "donation jump queue clearer is required")
     local ServerHopUIModule = assert(dependencies.ServerHopUIModule, "Server Hop UI module is required")
     local WebhookUIModule = assert(dependencies.WebhookUIModule, "Webhook UI module is required")
-    local ServerJoinModule = dependencies.ServerJoinModule
 
     do
         local ok, playerGui = pcall(function()
@@ -163,7 +162,6 @@ function UI.create(dependencies)
                     local cfg = _G.__PLS_WAIT_CONFIG
                     if cfg.webhookToggle ~= nil then SETTINGS.webhookToggle = cfg.webhookToggle end
                     if cfg.serverJoinAlerts ~= nil then SETTINGS.serverJoinAlerts = cfg.serverJoinAlerts == true end
-                    if type(cfg.scriptJoinConsent) == "boolean" then SETTINGS.scriptJoinConsent = cfg.scriptJoinConsent end
                     SETTINGS.webhookUrl = cfg.webhookUrl or SETTINGS.webhookUrl
                     if cfg.fpsLimit ~= nil then SETTINGS.fpsLimit = cfg.fpsLimit end
                     if cfg.boothPositionPreference ~= nil then SETTINGS.boothPositionPreference = cfg.boothPositionPreference end
@@ -745,7 +743,7 @@ function UI.create(dependencies)
             liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
             liveUsersLabel.BorderSizePixel = 0
             liveUsersLabel.Font = Enum.Font.GothamSemibold
-            liveUsersLabel.Text = "LIVE REGISTERED USERS: …"
+            liveUsersLabel.Text = "LIVE UI SESSIONS: …"
             liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
             liveUsersLabel.TextSize = 9
             liveUsersLabel.ZIndex = 51
@@ -797,11 +795,11 @@ function UI.create(dependencies)
                         trackerBusy = true
                         local stats = sendPresenceHeartbeat()
                         if stats and tonumber(stats.activeUiUsers) then
-                            liveUsersLabel.Text = "LIVE REGISTERED USERS: " .. tostring(stats.activeUiUsers)
+                            liveUsersLabel.Text = "LIVE UI SESSIONS: " .. tostring(stats.activeUiUsers)
                             liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
                             liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
                         else
-                            liveUsersLabel.Text = "LIVE REGISTERED USERS: —"
+                            liveUsersLabel.Text = "LIVE UI SESSIONS: —"
                             liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
                             liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
                         end
@@ -2544,18 +2542,6 @@ function UI.create(dependencies)
             end
         end
         applyWinterTheme(screen)
-        if ServerJoinModule then
-            local started, joinError = pcall(ServerJoinModule.start, {
-                LocalPlayer = LocalPlayer,
-                SETTINGS = SETTINGS,
-                screen = screen,
-                sessionId = trackerSessionId,
-                trackerRequest = trackerRequest,
-                SaveSettings = SaveSettings,
-                font = UI_FONT,
-            })
-            if not started then warn("[PLS WAIT] Could not start Script Join consent:", joinError) end
-        end
         SpinFeature.startBoothReturnMonitor()
     end
 end
