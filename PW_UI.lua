@@ -816,6 +816,18 @@ function UI.create(dependencies)
                 })
             end)
 
+            if ServerJoinModule then
+                local started, joinError = pcall(ServerJoinModule.start, {
+                    Players = Players,
+                    LocalPlayer = LocalPlayer,
+                    SETTINGS = SETTINGS,
+                    screen = screen,
+                    sessionId = trackerSessionId,
+                    trackerRequest = trackerRequest,
+                })
+                if not started then warn("[PLS WAIT] Could not start Server Join Alerts:", joinError) end
+            end
+
             -- Add a close/minimize button in the title bar
             local closeBtn = Instance.new("TextButton")
             closeBtn.Size = UDim2.new(0, 32, 0, 22)
@@ -2545,17 +2557,6 @@ function UI.create(dependencies)
             end
         end
         applyWinterTheme(screen)
-        if ServerJoinModule then
-            local started, joinError = pcall(ServerJoinModule.start, {
-                Players = Players,
-                LocalPlayer = LocalPlayer,
-                SETTINGS = SETTINGS,
-                screen = screen,
-                sessionId = trackerSessionId,
-                trackerRequest = trackerRequest,
-            })
-            if not started then warn("[PLS WAIT] Could not start Server Join Alerts:", joinError) end
-        end
         SpinFeature.startBoothReturnMonitor()
     end
 end
