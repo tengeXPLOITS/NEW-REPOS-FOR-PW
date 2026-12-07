@@ -321,7 +321,8 @@ function UI.create(dependencies)
                     elseif object:IsA("ImageButton") then
                         object.BackgroundColor3 = WINTER_COLORS.background
                     elseif object:IsA("Frame") and object.BackgroundTransparency < 1 then
-                        object.BackgroundColor3 = object.Name == "MainFrame" and WINTER_COLORS.background
+                        object.BackgroundColor3 = object.Name == "TapRipple" and WINTER_COLORS.ice
+                            or object.Name == "MainFrame" and WINTER_COLORS.background
                             or object.Name == "TabAccent" and WINTER_COLORS.ice or WINTER_COLORS.panel
                     elseif object:IsA("UIStroke") then
                         if object.Parent and object.Parent.Name == "GoalColorOption" then
@@ -356,18 +357,25 @@ function UI.create(dependencies)
                     btn.AutoButtonColor = false
                     btn.Font = UI_FONT
                     btn.TextSize = math.clamp(btn.TextSize, 15, 17)
-                    local base = buttonUsesActiveColor(btn) and WINTER_COLORS.active or WINTER_COLORS.surface
+                    local function baseColor()
+                        if btn.Name == "GoalColorOption" then
+                            local color = GOAL_BAR_COLORS[btn:GetAttribute("GoalBarColor")]
+                            if color then return color.swatch end
+                        end
+                        return buttonUsesActiveColor(btn) and WINTER_COLORS.active or WINTER_COLORS.surface
+                    end
+                    local base = baseColor()
+                    local colorTween
                     btn.BackgroundColor3 = base
-                    btn:GetAttributeChangedSignal("WinterSelected"):Connect(function()
-                        base = buttonUsesActiveColor(btn) and WINTER_COLORS.active or WINTER_COLORS.surface
+                    local function refreshBase()
+                        base = baseColor()
+                        if colorTween then colorTween:Cancel() end
                         btn.BackgroundColor3 = base
-                    end)
+                    end
+                    btn:GetAttributeChangedSignal("WinterSelected"):Connect(refreshBase)
                     btn:GetPropertyChangedSignal("Text"):Connect(function()
                         task.defer(function()
-                            if btn.Parent then
-                                base = buttonUsesActiveColor(btn) and WINTER_COLORS.active or WINTER_COLORS.surface
-                                btn.BackgroundColor3 = base
-                            end
+                            if btn.Parent then refreshBase() end
                         end)
                     end)
                     local corner = btn:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
@@ -379,19 +387,46 @@ function UI.create(dependencies)
                     stroke.Transparency = 0.18
                     stroke.Color = WINTER_COLORS.edge
                     stroke.Parent = btn
-                    -- Simplified tap feedback: subtle tint without bright green overlay
-                    btn.MouseButton1Down:Connect(function()
-                        pcall(function() btn.BackgroundColor3 = base:Lerp(Color3.fromRGB(220, 238, 249), 0.06) end)
+                    if not btn:IsA("TextButton") then return end
+                    local function tint(color, duration)
+                        if colorTween then colorTween:Cancel() end
+                        colorTween = TweenService:Create(btn, TweenInfo.new(duration, Enum.EasingStyle.Quad), {BackgroundColor3 = color})
+                        colorTween:Play()
+                    end
+                    btn.InputBegan:Connect(function(input)
+                        if input.UserInputType ~= Enum.UserInputType.MouseButton1
+                            and input.UserInputType ~= Enum.UserInputType.Touch then return end
+                        tint(base:Lerp(WINTER_COLORS.ice, 0.18), 0.08)
+                        local point = Vector2.new(input.Position.X, input.Position.Y) - btn.AbsolutePosition
+                        local diameter = math.max(btn.AbsoluteSize.X, btn.AbsoluteSize.Y) * 2
+                        if diameter <= 0 then return end
+                        local ripple = Instance.new("Frame")
+                        ripple.Name = "TapRipple"
+                        ripple.Size = UDim2.fromOffset(0, 0)
+                        ripple.Position = UDim2.fromOffset(math.clamp(point.X, 0, btn.AbsoluteSize.X), math.clamp(point.Y, 0, btn.AbsoluteSize.Y))
+                        ripple.AnchorPoint = Vector2.new(0.5, 0.5)
+                        ripple.BackgroundColor3 = WINTER_COLORS.ice
+                        ripple.BackgroundTransparency = 0.7
+                        ripple.BorderSizePixel = 0
+                        ripple.ZIndex = btn.ZIndex + 1
+                        ripple.Parent = btn
+                        local round = Instance.new("UICorner")
+                        round.CornerRadius = UDim.new(1, 0)
+                        round.Parent = ripple
+                        btn.ClipsDescendants = true
+                        local wave = TweenService:Create(ripple, TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                            Size = UDim2.fromOffset(diameter, diameter), BackgroundTransparency = 1,
+                        })
+                        wave.Completed:Connect(function() ripple:Destroy() end)
+                        wave:Play()
                     end)
-                    btn.MouseButton1Up:Connect(function()
-                        pcall(function() btn.BackgroundColor3 = base end)
+                    btn.InputEnded:Connect(function(input)
+                        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                            tint(base, 0.16)
+                        end
                     end)
-                    btn.MouseEnter:Connect(function()
-                        pcall(function() btn.BackgroundColor3 = base:Lerp(Color3.fromRGB(220, 238, 249), 0.06) end)
-                    end)
-                    btn.MouseLeave:Connect(function()
-                        pcall(function() btn.BackgroundColor3 = base end)
-                    end)
+                    btn.MouseEnter:Connect(function() tint(base:Lerp(WINTER_COLORS.ice, 0.07), 0.16) end)
+                    btn.MouseLeave:Connect(function() tint(base, 0.16) end)
                 end)
             end
 
@@ -727,7 +762,7 @@ function UI.create(dependencies)
             titleStroke.Parent = titleBar
             local titleLblTop = Instance.new("TextLabel")
             titleLblTop.Size = UDim2.new(1, -56, 0, 36)
-            titleLblTop.Position = UDim2.new(0, 14, 0, 0)
+            titleLblTop.Position = UDim2.new(0, 42, 0, 0)
             titleLblTop.BackgroundTransparency = 1
             titleLblTop.Text = "❄ PLS WAIT ❄ / 📧 p9sn"
             titleLblTop.Font = Enum.Font.GothamBlack
@@ -755,7 +790,7 @@ function UI.create(dependencies)
             liveUsersStroke.Color = WINTER_COLORS.badgeEdge
             liveUsersStroke.Thickness = 1
             liveUsersStroke.Parent = liveUsersLabel
-            titleLblTop.Size = UDim2.new(1, -250, 0, 36)
+            titleLblTop.Size = UDim2.new(1, -278, 0, 36)
 
             local trackerBusy = false
             local trackerSessionId = HttpService:GenerateGUID(false)
@@ -813,19 +848,22 @@ function UI.create(dependencies)
                 })
             end)
 
-            -- Add a close/minimize button in the title bar
-            local closeBtn = Instance.new("TextButton")
-            closeBtn.Size = UDim2.new(0, 32, 0, 22)
-            closeBtn.Position = UDim2.new(1, -44, 0, 7)
-            closeBtn.Text = "−"
-            closeBtn.BackgroundColor3 = Color3.fromRGB(64, 68, 76)
-            closeBtn.TextColor3 = Color3.fromRGB(240,240,240)
-            closeBtn.Font = Enum.Font.GothamBold
-            closeBtn.TextSize = 16
-            closeBtn.Parent = titleBar
-            styleButton(closeBtn)
-
-            -- (dropdown/collapse button removed as it was non-functional)
+            -- Chevron folds the window down to its title bar, like the older UI.
+            local titleChevron = Instance.new("TextButton")
+            titleChevron.Name = "TitleChevron"
+            titleChevron.Size = UDim2.fromOffset(26, 26)
+            titleChevron.Position = UDim2.fromOffset(8, 5)
+            titleChevron.Text = "▾"
+            titleChevron.Rotation = 180
+            titleChevron.TextColor3 = WINTER_COLORS.text
+            titleChevron.TextSize = 21
+            titleChevron.ZIndex = 52
+            titleChevron.Parent = titleBar
+            styleButton(titleChevron)
+            titleChevron.TextSize = 21
+            titleChevron.BackgroundTransparency = 1
+            local chevronStroke = titleChevron:FindFirstChildOfClass("UIStroke")
+            if chevronStroke then chevronStroke.Transparency = 1 end
 
             -- Dragging logic (mouse + touch)
             do
@@ -899,12 +937,14 @@ function UI.create(dependencies)
                 local originalMainPos = mainFrame.Position
                 local minimized = false
                 local transitioning = false
-                local TweenService = game:GetService("TweenService")
+                local collapsed = false
+                local collapsing = false
+                local foldedContents = {}
                 local dockPosition = UDim2.new(0, 8, 0, 56)
                 local transitionInfo = TweenInfo.new(0.36, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
 
                 local function playTransition(isMinimizing)
-                    if transitioning or minimized == isMinimizing then return end
+                    if transitioning or collapsing or minimized == isMinimizing then return end
                     transitioning = true
 
                     if isMinimizing then
@@ -917,13 +957,13 @@ function UI.create(dependencies)
                         titleBar.Size = UDim2.new(1, 0, 0, 0)
                         titleBar.BackgroundTransparency = 1
                         titleLblTop.TextTransparency = 1
-                        closeBtn.BackgroundTransparency = 1
-                        closeBtn.TextTransparency = 1
+                        titleChevron.TextTransparency = 1
                     end
 
                     local frameTween = TweenService:Create(mainFrame, transitionInfo, {
                         Position = isMinimizing and dockPosition or originalMainPos,
-                        Size = isMinimizing and UDim2.new(0, 48, 0, 48) or UDim2.new(0, MAIN_W, 0, MAIN_H),
+                        Size = isMinimizing and UDim2.new(0, 48, 0, 48)
+                            or UDim2.new(0, MAIN_W, 0, collapsed and 36 or MAIN_H),
                         BackgroundTransparency = isMinimizing and 0.18 or 0,
                     })
                     TweenService:Create(titleBar, transitionInfo, {
@@ -933,8 +973,7 @@ function UI.create(dependencies)
                     TweenService:Create(titleLblTop, transitionInfo, {
                         TextTransparency = isMinimizing and 1 or 0,
                     }):Play()
-                    TweenService:Create(closeBtn, transitionInfo, {
-                        BackgroundTransparency = isMinimizing and 1 or 0,
+                    TweenService:Create(titleChevron, transitionInfo, {
                         TextTransparency = isMinimizing and 1 or 0,
                     }):Play()
                     frameTween:Play()
@@ -957,8 +996,37 @@ function UI.create(dependencies)
                     playTransition(false)
                 end
 
-                closeBtn.MouseButton1Click:Connect(function()
-                    if minimized then restoreUI() else minimizeUI() end
+                titleChevron.MouseButton1Click:Connect(function()
+                    if transitioning or collapsing or minimized then return end
+                    collapsing = true
+                    collapsed = not collapsed
+                    if not collapsed then
+                        for child, wasVisible in pairs(foldedContents) do
+                            if child.Parent then child.Visible = wasVisible end
+                        end
+                        table.clear(foldedContents)
+                    end
+                    local height = collapsed and 36 or MAIN_H
+                    local position = mainFrame.Position
+                    local targetPosition = UDim2.new(position.X.Scale, position.X.Offset,
+                        position.Y.Scale, position.Y.Offset + (height - mainFrame.Size.Y.Offset) * uiScale.Scale)
+                    local fold = TweenService:Create(mainFrame,
+                        TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut),
+                        {Size = UDim2.fromOffset(MAIN_W, height), Position = targetPosition})
+                    TweenService:Create(titleChevron, TweenInfo.new(0.26),
+                        {Rotation = collapsed and 0 or 180}):Play()
+                    fold.Completed:Connect(function(playbackState)
+                        if playbackState == Enum.PlaybackState.Completed and collapsed then
+                            for _, child in ipairs(mainFrame:GetChildren()) do
+                                if child:IsA("GuiObject") and child ~= titleBar then
+                                    foldedContents[child] = child.Visible
+                                    child.Visible = false
+                                end
+                            end
+                        end
+                        collapsing = false
+                    end)
+                    fold:Play()
                 end)
                 uiToggle.MouseButton1Click:Connect(function()
                     if toggleMoved then toggleMoved = false; return end
