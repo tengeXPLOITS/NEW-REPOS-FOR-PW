@@ -163,6 +163,7 @@ function UI.create(dependencies)
                     local cfg = _G.__PLS_WAIT_CONFIG
                     if cfg.webhookToggle ~= nil then SETTINGS.webhookToggle = cfg.webhookToggle end
                     if cfg.serverJoinAlerts ~= nil then SETTINGS.serverJoinAlerts = cfg.serverJoinAlerts == true end
+                    if type(cfg.scriptJoinConsent) == "boolean" then SETTINGS.scriptJoinConsent = cfg.scriptJoinConsent end
                     SETTINGS.webhookUrl = cfg.webhookUrl or SETTINGS.webhookUrl
                     if cfg.fpsLimit ~= nil then SETTINGS.fpsLimit = cfg.fpsLimit end
                     if cfg.boothPositionPreference ~= nil then SETTINGS.boothPositionPreference = cfg.boothPositionPreference end
@@ -228,8 +229,6 @@ function UI.create(dependencies)
                 return true
             end
             LoadSettings()
-            -- Server join alerts run automatically when their module is available.
-            SETTINGS.serverJoinAlerts = ServerJoinModule ~= nil
             if SETTINGS.disableDonoEffects then
                 task.defer(function()
                     local applied, applyError = setDonationEventsEnabled(false)
@@ -815,18 +814,6 @@ function UI.create(dependencies)
                     placeId = tostring(game.PlaceId),
                 })
             end)
-
-            if ServerJoinModule then
-                local started, joinError = pcall(ServerJoinModule.start, {
-                    Players = Players,
-                    LocalPlayer = LocalPlayer,
-                    SETTINGS = SETTINGS,
-                    screen = screen,
-                    sessionId = trackerSessionId,
-                    trackerRequest = trackerRequest,
-                })
-                if not started then warn("[PLS WAIT] Could not start Server Join Alerts:", joinError) end
-            end
 
             -- Add a close/minimize button in the title bar
             local closeBtn = Instance.new("TextButton")
@@ -2557,6 +2544,18 @@ function UI.create(dependencies)
             end
         end
         applyWinterTheme(screen)
+        if ServerJoinModule then
+            local started, joinError = pcall(ServerJoinModule.start, {
+                LocalPlayer = LocalPlayer,
+                SETTINGS = SETTINGS,
+                screen = screen,
+                sessionId = trackerSessionId,
+                trackerRequest = trackerRequest,
+                SaveSettings = SaveSettings,
+                font = UI_FONT,
+            })
+            if not started then warn("[PLS WAIT] Could not start Script Join consent:", joinError) end
+        end
         SpinFeature.startBoothReturnMonitor()
     end
 end

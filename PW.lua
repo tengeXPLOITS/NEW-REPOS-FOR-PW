@@ -130,7 +130,7 @@ end
 
 local joinModuleOk, ServerJoinModule = pcall(loadRemoteModule, "PW_UI_PlayerJoined.lua")
 if not joinModuleOk or type(ServerJoinModule.start) ~= "function" then
-    warn("[PLS WAIT] Could not load Server Join Alerts module:", ServerJoinModule)
+    warn("[PLS WAIT] Could not load Script Join Alerts module:", ServerJoinModule)
     ServerJoinModule = nil
 end
 
@@ -1048,6 +1048,7 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
                 return HttpService:JSONEncode({
                     webhookToggle = SETTINGS.webhookToggle,
                     serverJoinAlerts = SETTINGS.serverJoinAlerts == true,
+                    scriptJoinConsent = SETTINGS.scriptJoinConsent,
                     webhookUrl = SETTINGS.webhookUrl,
                     gamepassId = SETTINGS.gamepassId,
                     donationEmoteEnabled = SETTINGS.donationEmoteEnabled == true,
