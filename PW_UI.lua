@@ -757,19 +757,25 @@ function UI.create(dependencies)
                 local decodedOk, decoded = pcall(function() return HttpService:JSONDecode(body) end)
                 return decodedOk and decoded or nil
             end
+            local launchUsername = LocalPlayer.Name
             local function sendPresenceHeartbeat()
-                return trackerRequest("/v1/heartbeat", "POST", {
+                local stats = trackerRequest("/v1/heartbeat", "POST", {
                     sessionId = trackerSessionId,
                     placeId = tostring(game.PlaceId),
                     jobId = tostring(game.JobId),
+                    username = launchUsername,
                 })
+                if type(stats) == "table" and stats.ok == true then
+                    launchUsername = nil
+                end
+                return stats
             end
             local function trackPresence()
                 if not screen.Parent then return end
                 while screen.Parent do
                     local stats = sendPresenceHeartbeat()
                     if not screen.Parent then break end
-                    if stats and tonumber(stats.activeUiUsers) then
+                    if type(stats) == "table" and tonumber(stats.activeUiUsers) then
                         liveUsersLabel.Text = "LIVE UI SESSIONS: " .. tostring(stats.activeUiUsers)
                     else
                         liveUsersLabel.Text = "LIVE UI SESSIONS: —"
