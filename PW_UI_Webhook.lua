@@ -35,17 +35,20 @@ function Module.create(context)
             do
                 local frame = tabFrames.Webhook
                 local whLabel = Instance.new("TextLabel")
-                whLabel.Size = UDim2.new(0,120,0,20)
+                whLabel.Size = UDim2.new(0,152,0,26)
                 whLabel.Position = UDim2.new(0,10,0,10)
                 whLabel.Text = "Webhook Enabled"
+                whLabel.TextSize = 15
+                whLabel.TextXAlignment = Enum.TextXAlignment.Left
                 whLabel.BackgroundTransparency = 1
                 whLabel.TextColor3 = Color3.new(1,1,1)
                 whLabel.Parent = frame
 
                 local whToggle = Instance.new("TextButton")
-                whToggle.Size = UDim2.new(0,60,0,20)
-                whToggle.Position = UDim2.new(0,140,0,10)
+                whToggle.Size = UDim2.new(0,64,0,26)
+                whToggle.Position = UDim2.new(0,172,0,10)
                 whToggle.Text = SETTINGS.webhookToggle and "ON" or "OFF"
+                whToggle.TextSize = 16
                 whToggle.Parent = frame
                 whToggle.BackgroundColor3 = Color3.fromRGB(90,90,90)
                 styleButton(whToggle)
@@ -66,6 +69,7 @@ function Module.create(context)
                 urlBox.Size = UDim2.new(1, -20, 0, 24)
                 urlBox.Position = UDim2.new(0,10,0,72)
                 urlBox.Text = tostring(SETTINGS.webhookUrl or "")
+                urlBox.TextSize = 16
                 urlBox.PlaceholderText = "https://discord.com/api/webhooks..."
                 urlBox.TextXAlignment = Enum.TextXAlignment.Left
                 urlBox.ClearTextOnFocus = false
@@ -80,6 +84,7 @@ function Module.create(context)
                 gamepassIdBox.Size = UDim2.new(0.56, -14, 0, 24)
                 gamepassIdBox.Position = UDim2.new(0, 10, 0, 108)
                 gamepassIdBox.Text = tostring(SETTINGS.gamepassId or "")
+                gamepassIdBox.TextSize = 16
                 gamepassIdBox.PlaceholderText = "Gamepass ID"
                 gamepassIdBox.TextXAlignment = Enum.TextXAlignment.Left
                 gamepassIdBox.ClearTextOnFocus = false
@@ -93,6 +98,7 @@ function Module.create(context)
                 claimPriceBox.Size = UDim2.new(0.44, -16, 0, 24)
                 claimPriceBox.Position = UDim2.new(0.56, 6, 0, 108)
                 claimPriceBox.Text = tostring(SETTINGS.claimPrice or "50")
+                claimPriceBox.TextSize = 16
                 claimPriceBox.PlaceholderText = "Price"
                 claimPriceBox.TextXAlignment = Enum.TextXAlignment.Left
                 claimPriceBox.ClearTextOnFocus = false
@@ -106,6 +112,7 @@ function Module.create(context)
                 claimPendingButton.Size = UDim2.new(0, 180, 0, 28)
                 claimPendingButton.Position = UDim2.new(0, 10, 0, 144)
                 claimPendingButton.Text = "Claim Pending"
+                claimPendingButton.TextSize = 16
                 claimPendingButton.BackgroundColor3 = Color3.fromRGB(44, 170, 88)
                 claimPendingButton.TextColor3 = Color3.fromRGB(255, 255, 255)
                 claimPendingButton.Parent = frame
@@ -242,8 +249,9 @@ function Module.create(context)
                 end)
 
                 local autoClaimToggle = Instance.new("TextButton")
-                autoClaimToggle.Size = UDim2.new(0, 310, 0, 24)
+                autoClaimToggle.Size = UDim2.new(1, -20, 0, 26)
                 autoClaimToggle.Position = UDim2.new(0, 10, 0, 216)
+                autoClaimToggle.TextSize = 16
                 local function refreshAutoClaimToggle()
                     autoClaimToggle.Text = SETTINGS.autoClaimPendingRobux
                         and ("Auto Claim Pending (≥%d): ON"):format(autoClaimThreshold)
@@ -266,6 +274,7 @@ function Module.create(context)
                 thresholdLabel.Size = UDim2.new(0, 200, 0, 24)
                 thresholdLabel.Position = UDim2.new(0, 10, 0, 184)
                 thresholdLabel.Text = "Auto Claim At Or Above"
+                thresholdLabel.TextSize = 15
                 thresholdLabel.BackgroundTransparency = 1
                 thresholdLabel.TextColor3 = Color3.new(1, 1, 1)
                 thresholdLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -275,6 +284,7 @@ function Module.create(context)
                 thresholdBox.Size = UDim2.new(0, 70, 0, 24)
                 thresholdBox.Position = UDim2.new(0, 220, 0, 184)
                 thresholdBox.Text = tostring(autoClaimThreshold)
+                thresholdBox.TextSize = 16
                 thresholdBox.PlaceholderText = "50"
                 thresholdBox.ClearTextOnFocus = false
                 thresholdBox.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
@@ -316,6 +326,7 @@ function Module.create(context)
                 donationTestBtn.Size = UDim2.new(0,160,0,24)
                 donationTestBtn.Position = UDim2.new(0,10,0,252)
                 donationTestBtn.Text = "Test Donation"
+                donationTestBtn.TextSize = 16
                 donationTestBtn.BackgroundColor3 = Color3.fromRGB(80,80,80)
                 donationTestBtn.TextColor3 = Color3.fromRGB(255,255,255)
                 donationTestBtn.Parent = frame
