@@ -204,12 +204,9 @@ if not IsInCommunity() then
 end
 
 local MODULE_BASE_URL = "https://raw.githubusercontent.com/tengeXPLOITS/NEW-REPOS-FOR-PW/main/"
--- The loader expects UI.create to return the finished ScreenGui. Keep that contract versioned.
-local UI_MODULE_URL = "https://raw.githubusercontent.com/tengeXPLOITS/NEW-REPOS-FOR-PW/11b843a5cb66bdccc7d4c3847d00b2c37c091c7f/PW_UI.lua"
 
 local function loadRemoteModule(fileName, ...)
-    local sourceUrl = fileName == "PW_UI.lua" and UI_MODULE_URL or MODULE_BASE_URL .. fileName
-    local moduleUrl = sourceUrl .. "?cache=" .. tostring(os.time())
+    local moduleUrl = MODULE_BASE_URL .. fileName .. "?cache=" .. tostring(os.time())
     local chunk, loadError
     for attempt = 1, 2 do
         local ok, result = pcall(function()
