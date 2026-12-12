@@ -43,9 +43,11 @@ function Module.create(context)
             do
                 local frame = tabFrames.ServerHop
                 local label = Instance.new("TextLabel")
-                label.Size = UDim2.new(0,200,0,20)
-                label.Position = UDim2.new(0,10,0,10)
+                label.Size = UDim2.new(0,200,0,24)
+                label.Position = UDim2.new(0,10,0,8)
                 label.Text = "Server Stay Time (minutes)"
+                label.TextSize = 15
+                label.TextXAlignment = Enum.TextXAlignment.Left
                 label.BackgroundTransparency = 1
                 label.TextColor3 = Color3.new(1,1,1)
                 label.Parent = frame
@@ -54,6 +56,7 @@ function Module.create(context)
                 timeBox.Size = UDim2.new(0,150,0,24)
                 timeBox.Position = UDim2.new(0,220,0,8)
                 timeBox.Text = tostring(state.serverStayTime)
+                timeBox.TextSize = 16
                 timeBox.Parent = frame
                 timeBox.FocusLost:Connect(function(enter)
                     local n = tonumber(timeBox.Text)
@@ -64,9 +67,11 @@ function Module.create(context)
                 end)
 
                 local rangeLabel = Instance.new("TextLabel")
-                rangeLabel.Size = UDim2.new(0,140,0,20)
-                rangeLabel.Position = UDim2.new(0,10,0,48)
+                rangeLabel.Size = UDim2.new(0,200,0,24)
+                rangeLabel.Position = UDim2.new(0,10,0,46)
                 rangeLabel.Text = "Preferred Players"
+                rangeLabel.TextSize = 15
+                rangeLabel.TextXAlignment = Enum.TextXAlignment.Left
                 rangeLabel.BackgroundTransparency = 1
                 rangeLabel.TextColor3 = Color3.new(1,1,1)
                 rangeLabel.Parent = frame
@@ -75,6 +80,7 @@ function Module.create(context)
                 rangeBox.Size = UDim2.new(0,150,0,28)
                 rangeBox.Position = UDim2.new(0,220,0,44)
                 rangeBox.Text = state.hopRangeText or "1-23"
+                rangeBox.TextSize = 16
                 rangeBox.PlaceholderText = "N minimum or MIN-MAX"
                 rangeBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
                 rangeBox.TextColor3 = Color3.fromRGB(255,255,255)
@@ -127,7 +133,7 @@ function Module.create(context)
                 robloxSearchButton.Position = UDim2.new(0,10,0,108)
                 robloxSearchButton.Text = "Search Roblox (Fast)"
                 robloxSearchButton.TextWrapped = true
-                robloxSearchButton.TextSize = 11
+                robloxSearchButton.TextSize = 16
                 robloxSearchButton.BackgroundColor3 = Color3.fromRGB(90,90,90)
                 robloxSearchButton.TextColor3 = Color3.fromRGB(255,255,255)
                 local robloxSearchCorner = Instance.new("UICorner")
@@ -143,7 +149,7 @@ function Module.create(context)
                 gameListSearchButton.Position = UDim2.new(0,198,0,108)
                 gameListSearchButton.Text = "Search In-Game (Slow)"
                 gameListSearchButton.TextWrapped = true
-                gameListSearchButton.TextSize = 10
+                gameListSearchButton.TextSize = 16
                 gameListSearchButton.BackgroundColor3 = Color3.fromRGB(90,90,90)
                 gameListSearchButton.TextColor3 = Color3.fromRGB(255,255,255)
                 local gameListSearchCorner = Instance.new("UICorner")
@@ -156,9 +162,11 @@ function Module.create(context)
 
                 -- Population Hopper (background monitor)
                 local popLabel = Instance.new("TextLabel")
-                popLabel.Size = UDim2.new(0,140,0,20)
-                popLabel.Position = UDim2.new(0,10,0,228)
+                popLabel.Size = UDim2.new(0,200,0,24)
+                popLabel.Position = UDim2.new(0,10,0,226)
                 popLabel.Text = "Population Hopper"
+                popLabel.TextSize = 15
+                popLabel.TextXAlignment = Enum.TextXAlignment.Left
                 popLabel.BackgroundTransparency = 1
                 popLabel.TextColor3 = Color3.new(1,1,1)
                 popLabel.Parent = frame
@@ -167,6 +175,7 @@ function Module.create(context)
                 popToggle.Size = UDim2.new(0,150,0,24)
                 popToggle.Position = UDim2.new(0,220,0,226)
                 popToggle.Text = SETTINGS.populationHopper and "ON" or "OFF"
+                popToggle.TextSize = 16
                 popToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
                 popToggle.TextColor3 = Color3.fromRGB(255,255,255)
                 popToggle.Parent = frame
@@ -174,9 +183,11 @@ function Module.create(context)
                 styleButton(popToggle)
 
                 local thresholdLabel = Instance.new("TextLabel")
-                thresholdLabel.Size = UDim2.new(0,160,0,20)
-                thresholdLabel.Position = UDim2.new(0,10,0,258)
+                thresholdLabel.Size = UDim2.new(0,200,0,24)
+                thresholdLabel.Position = UDim2.new(0,10,0,256)
                 thresholdLabel.Text = "Hop When Below (players)"
+                thresholdLabel.TextSize = 15
+                thresholdLabel.TextXAlignment = Enum.TextXAlignment.Left
                 thresholdLabel.BackgroundTransparency = 1
                 thresholdLabel.TextColor3 = Color3.new(1,1,1)
                 thresholdLabel.Parent = frame
@@ -185,6 +196,7 @@ function Module.create(context)
                 thresholdBox.Size = UDim2.new(0,150,0,24)
                 thresholdBox.Position = UDim2.new(0,220,0,256)
                 thresholdBox.Text = tostring(SETTINGS.populationThreshold or 17)
+                thresholdBox.TextSize = 16
                 thresholdBox.ClearTextOnFocus = false
                 thresholdBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
                 thresholdBox.TextColor3 = Color3.fromRGB(255,255,255)
@@ -277,18 +289,21 @@ function Module.create(context)
                 end
 
                 local autoLabel = Instance.new("TextLabel")
-                autoLabel.Size = UDim2.new(0,120,0,20)
-                autoLabel.Position = UDim2.new(0,10,0,162)
+                autoLabel.Size = UDim2.new(0,124,0,24)
+                autoLabel.Position = UDim2.new(0,10,0,160)
                 autoLabel.Text = "Auto Server Hop"
                 autoLabel.BackgroundTransparency = 1
                 autoLabel.TextColor3 = Color3.new(1,1,1)
                 autoLabel.Parent = frame
                 styleFeatureLabel(autoLabel)
+                autoLabel.TextSize = 15
+                autoLabel.TextXAlignment = Enum.TextXAlignment.Left
 
                 local autoToggle = Instance.new("TextButton")
                 autoToggle.Size = UDim2.new(0,60,0,24)
                 autoToggle.Position = UDim2.new(0,140,0,160)
                 autoToggle.Text = state.autoServerHopEnabled and "ON" or "OFF"
+                autoToggle.TextSize = 16
                 autoToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
                 autoToggle.TextColor3 = Color3.fromRGB(255,255,255)
                 local atCorner = Instance.new("UICorner")
@@ -301,7 +316,7 @@ function Module.create(context)
                 autoSourceButton.Size = UDim2.new(0,170,0,24)
                 autoSourceButton.Position = UDim2.new(0,210,0,160)
                 autoSourceButton.Font = Enum.Font.GothamSemibold
-                autoSourceButton.TextSize = 10
+                autoSourceButton.TextSize = 16
                 autoSourceButton.TextColor3 = Color3.fromRGB(255,255,255)
                 autoSourceButton.BackgroundColor3 = Color3.fromRGB(70,70,70)
                 autoSourceButton.Parent = frame
@@ -346,9 +361,11 @@ function Module.create(context)
                 end)
 
                 local staffLabel = Instance.new("TextLabel")
-                staffLabel.Size = UDim2.new(0,120,0,20)
-                staffLabel.Position = UDim2.new(0,10,0,194)
+                staffLabel.Size = UDim2.new(0,200,0,24)
+                staffLabel.Position = UDim2.new(0,10,0,192)
                 staffLabel.Text = "Staff Hop"
+                staffLabel.TextSize = 15
+                staffLabel.TextXAlignment = Enum.TextXAlignment.Left
                 staffLabel.BackgroundTransparency = 1
                 staffLabel.TextColor3 = Color3.new(1,1,1)
                 staffLabel.Parent = frame
@@ -357,6 +374,7 @@ function Module.create(context)
                 staffToggle.Size = UDim2.new(0,150,0,24)
                 staffToggle.Position = UDim2.new(0,220,0,192)
                 staffToggle.Text = SETTINGS.staffHop and "ON" or "OFF"
+                staffToggle.TextSize = 16
                 staffToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
                 staffToggle.TextColor3 = Color3.fromRGB(255,255,255)
                 local shCorner = Instance.new("UICorner")
@@ -370,9 +388,11 @@ function Module.create(context)
                 end)
 
                 local friendHopLabel = Instance.new("TextLabel")
-                friendHopLabel.Size = UDim2.new(0,120,0,20)
-                friendHopLabel.Position = UDim2.new(0,10,0,292)
+                friendHopLabel.Size = UDim2.new(0,200,0,24)
+                friendHopLabel.Position = UDim2.new(0,10,0,290)
                 friendHopLabel.Text = "Friend Hop"
+                friendHopLabel.TextSize = 15
+                friendHopLabel.TextXAlignment = Enum.TextXAlignment.Left
                 friendHopLabel.BackgroundTransparency = 1
                 friendHopLabel.TextColor3 = Color3.new(1,1,1)
                 friendHopLabel.Parent = frame
@@ -381,6 +401,7 @@ function Module.create(context)
                 friendHopToggle.Size = UDim2.new(0,150,0,24)
                 friendHopToggle.Position = UDim2.new(0,220,0,290)
                 friendHopToggle.Text = SETTINGS.friendHop and "ON" or "OFF"
+                friendHopToggle.TextSize = 16
                 friendHopToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
                 friendHopToggle.TextColor3 = Color3.fromRGB(255,255,255)
                 friendHopToggle.Parent = frame
@@ -447,25 +468,25 @@ function Module.create(context)
 
                 local userHopToggle = Instance.new("TextButton")
                 userHopToggle.Name = "UserHopToggle"
-                userHopToggle.Size = UDim2.new(0,120,0,24)
+                userHopToggle.Size = UDim2.new(0,132,0,26)
                 userHopToggle.Position = UDim2.new(0,10,0,326)
                 userHopToggle.Text = SETTINGS.userHop and "USER HOP: ON" or "USER HOP: OFF"
                 userHopToggle.BackgroundColor3 = SETTINGS.userHop and Color3.fromRGB(38,102,70) or Color3.fromRGB(70,70,70)
                 userHopToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                userHopToggle.TextSize = 11
+                userHopToggle.TextSize = 16
                 userHopToggle.Parent = frame
                 local userHopCorner = Instance.new("UICorner")
                 userHopCorner.Parent = userHopToggle
                 styleButton(userHopToggle)
 
                 local userHopDescription = Instance.new("TextLabel")
-                userHopDescription.Size = UDim2.new(0,246,0,32)
-                userHopDescription.Position = UDim2.new(0,136,0,322)
+                userHopDescription.Size = UDim2.new(1,-162,0,36)
+                userHopDescription.Position = UDim2.new(0,152,0,321)
                 userHopDescription.BackgroundTransparency = 1
                 userHopDescription.Text = "When enabled, you will avoid other people using this UI."
                 userHopDescription.TextColor3 = Color3.fromRGB(220,220,220)
                 userHopDescription.Font = Enum.Font.Gotham
-                userHopDescription.TextSize = 10
+                userHopDescription.TextSize = 13
                 userHopDescription.TextWrapped = true
                 userHopDescription.TextXAlignment = Enum.TextXAlignment.Left
                 userHopDescription.Parent = frame
