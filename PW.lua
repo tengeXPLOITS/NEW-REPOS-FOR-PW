@@ -173,6 +173,9 @@ local httprequest = (syn and syn.request) or (http and http.request) or http_req
 -- Run only for games associated with this community (X-Stud-os)
 local COMMUNITY_ID = 16290792
 local PLACE_ID = tonumber(game.PlaceId) or 0
+local VOICE_UNIVERSE_ID = 4261077741
+local REGULAR_PLACE_ID = 12069083555
+local VOICE_PLACE_ID = 86632879952423
 
 local function IsInCommunity()
     if game.CreatorId == COMMUNITY_ID and game.CreatorType == Enum.CreatorType.Group then
@@ -927,7 +930,7 @@ local function ensureQueuedScript(codeString)
 end
 
 -- Single search attempt: returns true if teleport was initiated
-local serverPageCursor = nil
+local serverPageCursors = {}
 local gameServerCache = {}
 local gameServerVersion = 0
 local serverHopAttemptCount = 0
@@ -938,18 +941,21 @@ local function countCachedGameServers()
     return count
 end
 
-local function getGameServerCandidates()
+local function getGameServerCandidates(destinationPlaceId)
     local eventOk, event = pcall(function()
         return game:GetService("ReplicatedStorage").ServerList.Get
     end)
     if not eventOk or typeof(event) ~= "Instance" or not event:IsA("RemoteFunction") then return nil end
 
     local invokeOk, payload = pcall(function()
-        local packed = table.pack(event:InvokeServer({
+        local request = {
             servers = gameServerVersion,
             active = countCachedGameServers(),
-        }))
-        return packed[1]
+        }
+        if destinationPlaceId == VOICE_PLACE_ID then
+            return fetchWithTimeout(function() return event:InvokeServer(request) end)
+        end
+        return event:InvokeServer(request)
     end)
     if not invokeOk or type(payload) ~= "table" or type(payload.servers) ~= "table" then return nil end
 
@@ -967,11 +973,12 @@ local function getGameServerCandidates()
     local candidates = {}
     for id, record in pairs(gameServerCache) do
         local placeId = tonumber(record[2])
-        local access = tostring(record[3] or "public"):lower()
+        local access = tostring(record[3] or (destinationPlaceId ~= VOICE_PLACE_ID and "public") or ""):lower()
         local capacity = math.min(24, tonumber(record[5]) or 24)
         local playerIds = type(record[7]) == "table" and record[7] or nil
         local playing = tonumber(record[8]) or (playerIds and #playerIds) or 0
-        if access == "public" and (not placeId or placeId == PLACE_ID) then
+        if id ~= "" and access == "public"
+            and (placeId == destinationPlaceId or (not placeId and destinationPlaceId ~= VOICE_PLACE_ID)) then
             table.insert(candidates, {
                 id = id,
                 playing = playing,
@@ -985,8 +992,24 @@ local function getGameServerCandidates()
     return candidates
 end
 
-local function getPublicServerCandidates()
-    local url = ("https://games.roblox.com/v1/games/%s/servers/Public?sortOrder=Desc&limit=100&excludeFullGames=true"):format(tostring(PLACE_ID))
+local function canHopToVoiceServers()
+    if game.GameId ~= VOICE_UNIVERSE_ID then return false, "VC search is available in PLS WAIT." end
+    local remote = ReplicatedStorage:FindFirstChild("VoiceServers")
+    if not remote or not remote:IsA("RemoteFunction") then return false, "Voice server status is unavailable." end
+    local ok, status = pcall(fetchWithTimeout, function() return remote:InvokeServer("Status") end)
+    if not ok or type(status) ~= "table" then return false, "Could not check voice server access." end
+    if status.voice ~= true then return false, "Voice Chat access is required for VC servers." end
+    local checkOk, enabled = pcall(fetchWithTimeout, function()
+        return game:GetService("VoiceChatService"):IsVoiceEnabledForUserIdAsync(LocalPlayer.UserId)
+    end)
+    if not checkOk then return false, "Roblox could not verify Voice Chat access." end
+    if enabled ~= true then return false, "Enable Voice Chat in Roblox to join VC servers." end
+    return true
+end
+
+local function getPublicServerCandidates(destinationPlaceId)
+    local url = ("https://games.roblox.com/v1/games/%s/servers/Public?sortOrder=Desc&limit=100&excludeFullGames=true"):format(tostring(destinationPlaceId))
+    local serverPageCursor = serverPageCursors[destinationPlaceId]
     if serverPageCursor then
         url ..= "&cursor=" .. HttpService:UrlEncode(serverPageCursor)
     end
@@ -1002,7 +1025,7 @@ local function getPublicServerCandidates()
     local decodeOk, decoded = pcall(function() return HttpService:JSONDecode(body) end)
     if not decodeOk or type(decoded) ~= "table" or type(decoded.data) ~= "table" then return nil end
     local nextCursor = decoded.nextPageCursor
-    serverPageCursor = type(nextCursor) == "string" and nextCursor ~= "" and nextCursor or nil
+    serverPageCursors[destinationPlaceId] = type(nextCursor) == "string" and nextCursor ~= "" and nextCursor or nil
 
     local candidates = {}
     for _, server in ipairs(decoded.data) do
@@ -1019,11 +1042,12 @@ end
 
 local trackedPresenceCache = {}
 local presenceEndpoint = "https://pw-presence-tracker.pw-presence-tracker.workers.dev"
-local function getTrackedUiPresence(jobId)
+local function getTrackedUiPresence(jobId, placeId)
     local serverId = tostring(jobId or "")
     if serverId == "" then return nil end
     local now = os.clock()
-    local cached = trackedPresenceCache[serverId]
+    local key = tostring(placeId) .. ":" .. serverId
+    local cached = trackedPresenceCache[key]
     if cached then
         local ttl = cached.available and 15 or 5
         if now - cached.checkedAt < ttl then
@@ -1033,7 +1057,7 @@ local function getTrackedUiPresence(jobId)
     end
 
     local url = presenceEndpoint .. "/v1/stats?placeId="
-        .. HttpService:UrlEncode(tostring(PLACE_ID))
+        .. HttpService:UrlEncode(tostring(placeId))
         .. "&jobId=" .. HttpService:UrlEncode(serverId)
     local requestOk, response = pcall(function()
         if httprequest then
@@ -1042,11 +1066,11 @@ local function getTrackedUiPresence(jobId)
         return { Body = HttpService:GetAsync(url) }
     end)
     if not requestOk or type(response) ~= "table" then
-        trackedPresenceCache[serverId] = { available = false, checkedAt = now }
+        trackedPresenceCache[key] = { available = false, checkedAt = now }
         return nil
     end
     if response.Success == false or response.success == false then
-        trackedPresenceCache[serverId] = { available = false, checkedAt = now }
+        trackedPresenceCache[key] = { available = false, checkedAt = now }
         return nil
     end
     local statusValue = response.StatusCode or response.statusCode or response.Status or response.status
@@ -1055,22 +1079,22 @@ local function getTrackedUiPresence(jobId)
         statusCode = tonumber(statusValue:match("(%d%d%d)"))
     end
     if statusCode and (statusCode < 200 or statusCode >= 300) then
-        trackedPresenceCache[serverId] = { available = false, checkedAt = now }
+        trackedPresenceCache[key] = { available = false, checkedAt = now }
         return nil
     end
     local body = response.Body or response.body or response.ResponseBody or response.responseBody or response.text
     if type(body) ~= "string" or body == "" then
-        trackedPresenceCache[serverId] = { available = false, checkedAt = now }
+        trackedPresenceCache[key] = { available = false, checkedAt = now }
         return nil
     end
     local decodeOk, decoded = pcall(function() return HttpService:JSONDecode(body) end)
     local activeInServer = decodeOk and type(decoded) == "table" and tonumber(decoded.activeInServer)
     if not activeInServer then
-        trackedPresenceCache[serverId] = { available = false, checkedAt = now }
+        trackedPresenceCache[key] = { available = false, checkedAt = now }
         return nil
     end
     local hasUsers = activeInServer > 0
-    trackedPresenceCache[serverId] = {
+    trackedPresenceCache[key] = {
         available = true,
         hasUsers = hasUsers,
         checkedAt = now,
@@ -1078,8 +1102,8 @@ local function getTrackedUiPresence(jobId)
     return hasUsers
 end
 
-local function userHopAllowsCandidate(serverId)
-    local hasUsers = getTrackedUiPresence(serverId)
+local function userHopAllowsCandidate(serverId, placeId)
+    local hasUsers = getTrackedUiPresence(serverId, placeId)
     if hasUsers == nil then
         SETTINGS.serverHopStatus = "User Hop could not verify this server; retrying..."
         return false
@@ -1091,39 +1115,52 @@ local function userHopAllowsCandidate(serverId)
     return true
 end
 
+local function getHopDestination(searchSource)
+    if searchSource == "voice" then return VOICE_PLACE_ID end
+    if PLACE_ID == VOICE_PLACE_ID and (searchSource == "roblox" or searchSource == "ingame") then
+        return REGULAR_PLACE_ID
+    end
+    return PLACE_ID
+end
+
 -- Search a selected source, or keep the legacy in-game-first fallback for automated hops.
-local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
+local function serverSearchAttempt(minPlayers, maxPlayers, searchSource, attemptedVoiceServers)
     serverHopAttemptCount += 1
     minPlayers = math.clamp(math.floor(tonumber(minPlayers) or 19), 1, 24)
     maxPlayers = math.clamp(math.floor(tonumber(maxPlayers) or 22), minPlayers, 24)
 
     local candidates
+    local destinationPlaceId = getHopDestination(searchSource)
     local actualSearchSource = searchSource
-    if searchSource == "roblox" then
+    if searchSource == "voice" then
+        SETTINGS.serverHopStatus = "Fetching VC servers…"
+        candidates = getGameServerCandidates(destinationPlaceId)
+    elseif searchSource == "roblox" then
         actualSearchSource = "roblox"
         SETTINGS.serverHopStatus = "Fetching servers through Roblox..."
-        candidates = getPublicServerCandidates()
+        candidates = getPublicServerCandidates(destinationPlaceId)
     elseif searchSource == "ingame" then
         actualSearchSource = "ingame"
         SETTINGS.serverHopStatus = "Fetching servers through in-game list..."
-        candidates = getGameServerCandidates()
+        candidates = getGameServerCandidates(destinationPlaceId)
     else
         SETTINGS.serverHopStatus = "Fetching servers through server list..."
-        candidates = getGameServerCandidates()
+        candidates = getGameServerCandidates(destinationPlaceId)
         if candidates then
             actualSearchSource = "ingame"
         else
             actualSearchSource = "roblox"
-            candidates = getPublicServerCandidates()
+            candidates = getPublicServerCandidates(destinationPlaceId)
         end
     end
+    SETTINGS.serverHopCandidatePreview = ""
     if type(candidates) ~= "table" or #candidates == 0 then return false end
     table.sort(candidates, function(a, b)
         if a.playing == b.playing then return tostring(a.id) < tostring(b.id) end
         return a.playing > b.playing
     end)
 
-    if actualSearchSource == "ingame" then
+    if actualSearchSource == "ingame" or actualSearchSource == "voice" then
         local preview = {}
         for i = 1, math.min(2, #candidates) do
             local server = candidates[i]
@@ -1132,9 +1169,8 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
             table.insert(preview, ("%s %d/%d"):format(tostring(server.id):sub(1, 8), playing, capacity))
         end
         SETTINGS.serverHopCandidatePreview = table.concat(preview, "   •   ")
-        SETTINGS.serverHopStatus = ("IN-GAME LIST · %d servers\n%s"):format(#candidates, SETTINGS.serverHopCandidatePreview)
-    else
-        SETTINGS.serverHopCandidatePreview = ""
+        local listName = actualSearchSource == "voice" and "VC LIST" or "IN-GAME LIST"
+        SETTINGS.serverHopStatus = ("%s · %d servers\n%s"):format(listName, #candidates, SETTINGS.serverHopCandidatePreview)
     end
     for _, server in ipairs(candidates) do
         local playing = tonumber(server.playing) or 0
@@ -1143,7 +1179,9 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
         if server.id and tostring(server.id) ~= tostring(game.JobId)
             and playing < capacity and populationAfterJoin <= capacity
             and playing >= minPlayers and playing <= maxPlayers
-            and (SETTINGS.userHop ~= true or userHopAllowsCandidate(server.id)) then
+            and (not attemptedVoiceServers or not attemptedVoiceServers[server.id])
+            and (SETTINGS.userHop ~= true or userHopAllowsCandidate(server.id, destinationPlaceId)) then
+            if attemptedVoiceServers then attemptedVoiceServers[server.id] = true end
             -- Queue this script to re-run on the destination and pass current settings via _G.
             local ok2, cfgJson = pcall(function()
                 return HttpService:JSONEncode({
@@ -1186,6 +1224,8 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
                     emotePlaying = SETTINGS.emotePlaying and true or false,
                     autoServerHop = SETTINGS.autoServerHop,
                     autoHopSearchSource = SETTINGS.autoHopSearchSource,
+                    voiceHopEnabled = SETTINGS.voiceHopEnabled == true,
+                    voiceHopChance = SETTINGS.voiceHopChance,
                     pendingServerHopWebhook = {
                         serverId = tostring(server.id),
                         players = playing,
@@ -1209,14 +1249,16 @@ local function serverSearchAttempt(minPlayers, maxPlayers, searchSource)
             pcall(function() ensureQueuedScript(qcode) end)
             local teleportService = game:GetService("TeleportService")
             local teleportOk, teleportError = pcall(function()
-                teleportService:TeleportToPlaceInstance(PLACE_ID, server.id, LocalPlayer)
+                teleportService:TeleportToPlaceInstance(destinationPlaceId, server.id, LocalPlayer)
             end)
             if teleportOk then
-                SETTINGS.serverHopStatus = ("Found a %d-player server; joining..."):format(playing)
+                local kind = searchSource == "voice" and "VC server" or "server"
+                SETTINGS.serverHopStatus = ("Found a %d-player %s; joining…"):format(playing, kind)
                 return true
             else
                 local errorText = tostring(teleportError or "")
                 pcall(function() notify("Server Hop", ("Teleport failed; retrying: %s"):format(errorText), 4) end)
+                if attemptedVoiceServers then return false end
             end
         end
     end
@@ -1252,22 +1294,53 @@ local function resolveHopRange(minPlayers, maxPlayers)
     return minPlayers, maxPlayers
 end
 
-serverHopNow = function(minPlayers, maxPlayers, persistent, searchSource)
+serverHopNow = function(minPlayers, maxPlayers, persistent, searchSource, allowVoiceChance)
     minPlayers, maxPlayers = resolveHopRange(minPlayers, maxPlayers)
-    activeHopMinPlayers, activeHopMaxPlayers = minPlayers, maxPlayers
     if activeHopTask then
+        if searchSource == "voice" and activeHopSearchSource ~= "voice" then
+            return nil, "Another server hop is already in progress."
+        end
+        if activeHopSearchSource == "voice" then
+            if not allowVoiceChance and searchSource and searchSource ~= "voice" then
+                return nil, "A VC server hop is already in progress."
+            end
+            return activeHopTask
+        end
+        activeHopMinPlayers, activeHopMaxPlayers = minPlayers, maxPlayers
         if searchSource == "roblox" or searchSource == "ingame" then
             activeHopSearchSource = searchSource
         end
         return activeHopTask
     end
-    activeHopSearchSource = (searchSource == "roblox" or searchSource == "ingame") and searchSource or nil
+    activeHopMinPlayers, activeHopMaxPlayers = minPlayers, maxPlayers
+    local regularSource
+    if searchSource == "roblox" or searchSource == "ingame" then regularSource = searchSource end
+    local tryVoiceFirst = allowVoiceChance and regularSource and game.GameId == VOICE_UNIVERSE_ID
+        and SETTINGS.voiceHopEnabled == true and ConfigModule.normalizeVoiceHopChance
+        and math.random(1, 100) <= ConfigModule.normalizeVoiceHopChance(SETTINGS.voiceHopChance)
+    local isVoiceHop = searchSource == "voice" or tryVoiceFirst == true
+    activeHopSearchSource = isVoiceHop and "voice" or regularSource
     serverHopAttemptCount = 0
     activeHopStartedAt = activeHopStartedAt or os.clock()
     SETTINGS.serverHopActive = true
-    activeHopTask = task.spawn(function()
+    activeHopTask = task.defer(function()
+        local attemptedVoiceServers
+        local stopMessage
+        if isVoiceHop then
+            SETTINGS.serverHopCandidatePreview = ""
+            SETTINGS.serverHopStatus = "Checking Voice Chat access…"
+            local allowed, reason = canHopToVoiceServers()
+            if allowed then
+                attemptedVoiceServers = {}
+            elseif tryVoiceFirst then
+                isVoiceHop = false
+                activeHopSearchSource = regularSource
+            else
+                stopMessage = reason
+            end
+        end
         local cycleAttempt = 0
-        while LocalPlayer and LocalPlayer.Parent do
+        while not stopMessage and LocalPlayer and LocalPlayer.Parent do
             if not activeHopTimedOut and os.clock() - activeHopStartedAt >= 120 then
                 activeHopTimedOut = true
                 activeHopTimeoutStatus = ("Still searching preferred %d–%d player servers"):format(
@@ -1279,15 +1352,16 @@ serverHopNow = function(minPlayers, maxPlayers, persistent, searchSource)
             cycleAttempt = (cycleAttempt % 5) + 1
             local targetMin, targetMax = activeHopMinPlayers, activeHopMaxPlayers
             if not activeHopTimedOut then
-                SETTINGS.serverHopStatus = ("Searching for servers %d/5 · target %d–%d players"):format(cycleAttempt, targetMin, targetMax)
+                if isVoiceHop then
+                    SETTINGS.serverHopStatus = ("Searching VC servers %d/3 · target %d–%d players"):format(cycleAttempt, targetMin, targetMax)
+                else
+                    SETTINGS.serverHopStatus = ("Searching for servers %d/5 · target %d–%d players"):format(cycleAttempt, targetMin, targetMax)
+                end
             end
             local failureMarker = lastTeleportFailureAt
             local searchJobId = tostring(game.JobId)
-            local searchCallOk, found = pcall(serverSearchAttempt, targetMin, targetMax, activeHopSearchSource)
+            local searchCallOk, found = pcall(serverSearchAttempt, targetMin, targetMax, activeHopSearchSource, attemptedVoiceServers)
             if searchCallOk and found then
-                SETTINGS.serverHopStatus = activeHopTimedOut
-                    and (activeHopTimeoutStatus or "Took too long, retrying preferred server search...")
-                    or ("Found a %d-player server; joining..."):format(targetMin)
                 local waitStarted = os.clock()
                 while LocalPlayer and LocalPlayer.Parent
                     and tostring(game.JobId) == searchJobId
@@ -1315,7 +1389,22 @@ serverHopNow = function(minPlayers, maxPlayers, persistent, searchSource)
             if not searchCallOk then
                 warn("[PLS WAIT] Server search failed:", found)
             end
-            if cycleAttempt == 5 then
+            if isVoiceHop then
+                if cycleAttempt >= 3 then
+                    if tryVoiceFirst then
+                        isVoiceHop = false
+                        activeHopSearchSource = regularSource
+                        attemptedVoiceServers = nil
+                        cycleAttempt = 0
+                        SETTINGS.serverHopStatus = "Couldn't join a VC server. Trying your regular search…"
+                        task.wait(1)
+                    else
+                        stopMessage = ("Couldn't join a VC server with %d–%d players."):format(targetMin, targetMax)
+                    end
+                else
+                    task.wait(1)
+                end
+            elseif cycleAttempt == 5 then
                 if not activeHopTimedOut then
                     SETTINGS.serverHopStatus = "Retrying..."
                 end
@@ -1323,6 +1412,10 @@ serverHopNow = function(minPlayers, maxPlayers, persistent, searchSource)
             else
                 task.wait(0.2)
             end
+        end
+        if stopMessage then
+            SETTINGS.serverHopStatus = stopMessage
+            task.wait(3)
         end
         activeHopTask = nil
         activeHopStartedAt = nil
@@ -1335,7 +1428,8 @@ serverHopNow = function(minPlayers, maxPlayers, persistent, searchSource)
 end
 
 local function onTeleportInitFailed(player, result, message, placeId)
-    if (player and player ~= LocalPlayer) or (placeId and tonumber(placeId) ~= PLACE_ID) then return end
+    local targetPlace = getHopDestination(activeHopSearchSource)
+    if (player and player ~= LocalPlayer) or (placeId and tonumber(placeId) ~= targetPlace) then return end
     lastTeleportFailureAt = os.clock()
     SETTINGS.serverHopStatus = "Teleport failed; retrying..."
     warn("[PLS WAIT] Teleport failed; the active hop loop will retry:", result, message)
@@ -1534,28 +1628,28 @@ end
 
 -- (previously had a helper to show kick modal on teleport failure; removed as unused)
 
--- BOOTH CLAIMING: paste or require your booth claiming code here and call it
--- Example placeholder function:
--- Try to get a useful pivot/position for a Model or BasePart
-local function tryGetPivotPosition(obj)
-    if not obj then return nil end
-    local ok, res = pcall(function()
-        if typeof(obj) == "Instance" then
-            if obj:IsA("Model") then
-                if obj.GetPivot then
-                    return obj:GetPivot().Position
-                end
-                if obj.PrimaryPart then
-                    return obj.PrimaryPart.Position
-                end
-            elseif obj:IsA("BasePart") then
-                return obj.Position
-            end
-        end
-        return nil
-    end)
-    if ok then return res end
+local function getStandsFolder()
+    return Workspace:FindFirstChild("Stands") or Workspace:FindFirstChild("stands")
+end
+
+local function isStand(stand)
+    if typeof(stand) ~= "Instance" then return false end
+    local parent = stand.Parent
+    return parent ~= nil and parent.Parent == Workspace and parent.Name:lower() == "stands"
+        and (stand:IsA("Model") or stand:IsA("BasePart"))
+end
+
+local function getStandPivot(stand)
+    if not isStand(stand) then return nil end
+    if stand:IsA("Model") and not stand:FindFirstChildWhichIsA("BasePart", true) then return nil end
+    local ok, pivot = pcall(stand.GetPivot, stand)
+    if ok then return pivot end
     return nil
+end
+
+local function tryGetPivotPosition(stand)
+    local pivot = getStandPivot(stand)
+    return pivot and pivot.Position
 end
 
 local function getAttributeValue(obj, names)
@@ -1582,16 +1676,24 @@ local function getAttributeValue(obj, names)
 end
 
 local function getStandId(stand)
-    if not stand then return nil end
-    local id = getAttributeValue(stand, {"StandId", "standId", "standid", "Slot", "slot"})
-    if id and tonumber(id) then return tonumber(id) end
-    local n = tostring(stand.Name or ""):match("(%d+)")
-    if n then return tonumber(n) end
-    return nil
+    if not isStand(stand) then return nil end
+    local id = tonumber(getAttributeValue(stand, {"StandId", "Slot"}))
+    if id then return id end
+    for _, name in ipairs({"StandId", "Slot"}) do
+        local value = stand:FindFirstChild(name)
+        if value and (value:IsA("IntValue") or value:IsA("NumberValue") or value:IsA("StringValue")) then
+            id = tonumber(value.Value)
+            if id then return id end
+        end
+    end
+    local name = stand.Name:lower()
+    -- Digits in a custom skin name may be unrelated to the server's slot number.
+    return tonumber(name:match("^(%d+)$") or name:match("^stand[%s_#%-]*(%d+)$")
+        or name:match("^booth[%s_#%-]*(%d+)$"))
 end
 
 local function isStandClaimed(stand)
-    if not stand then return true end
+    if not isStand(stand) then return true end
     local ownerObj = stand:FindFirstChild("Wner") or stand:FindFirstChild("Owner")
     if not ownerObj then return false end
     if ownerObj:IsA("ObjectValue") then
@@ -1608,10 +1710,10 @@ local function isStandClaimed(stand)
 end
 
 local function findStandById(standId)
-    local standsFolder = Workspace:FindFirstChild("Stands") or Workspace:FindFirstChild("stands")
+    local standsFolder = getStandsFolder()
     if not standsFolder then return nil end
     for _, stand in ipairs(standsFolder:GetChildren()) do
-        if stand and getStandId(stand) == standId then
+        if getStandId(stand) == standId then
             return stand
         end
     end
@@ -1767,35 +1869,16 @@ end
 
 -- Compute a placement position in front of a stand and an away direction to face
 local function computeStandPlacement(stand, playerPos, distanceAway)
+    if not isStand(stand) then return nil, nil end
     distanceAway = tonumber(distanceAway) or 4.5
-    local pivot = tryGetPivotPosition(stand) or nil
-    -- fallback pivot to center/principal axis if missing
-    local standCFrame
-    pcall(function()
-        if type(stand.GetPivot) == "function" then
-            standCFrame = stand:GetPivot()
-        elseif stand.PrimaryPart then
-            standCFrame = stand.PrimaryPart.CFrame
-        end
-    end)
-    local frontDir
+    local standCFrame = getStandPivot(stand)
+    local pivot, frontDir
     if standCFrame then
-        frontDir = standCFrame.LookVector
-        if pivot == nil then pivot = standCFrame.Position end
+        pivot, frontDir = standCFrame.Position, standCFrame.LookVector
     else
-        local center, axis = getStandCenterAndPrincipalAxis(stand)
-        if center and axis then
-            if pivot == nil then pivot = center end
-            frontDir = Vector3.new(axis.X, 0, axis.Z)
-            if frontDir.Magnitude <= 1e-6 then frontDir = nil end
-        end
+        pivot, frontDir = getStandCenterAndPrincipalAxis(stand)
     end
-    if not pivot then
-        -- as last resort search for any part position
-        for _, v in ipairs(stand:GetDescendants()) do
-            if v:IsA("BasePart") then pivot = v.Position; break end
-        end
-    end
+    if not pivot then return nil, nil end
     if not frontDir then
         if playerPos then
             frontDir = Vector3.new(playerPos.X - pivot.X, 0, playerPos.Z - pivot.Z)
@@ -1835,7 +1918,7 @@ local function computeStandPlacement(stand, playerPos, distanceAway)
 end
 
 local function standOwnedByLocalPlayer(stand)
-    if not stand or not stand.Parent then return false end
+    if not isStand(stand) then return false end
     local ownerObj = stand:FindFirstChild("Wner") or stand:FindFirstChild("Owner")
     if not ownerObj then return false end
     if ownerObj:IsA("ObjectValue") then
@@ -1856,16 +1939,13 @@ local function standOwnedByLocalPlayer(stand)
     return false
 end
 
--- Check whether the local player is registered as owner on any stand
-local function localPlayerOwnsAnyStand()
-    local standsFolder = Workspace:FindFirstChild("Stands")
-    if not standsFolder then return false end
+local function findOwnedStand(standsFolder)
     for _, stand in ipairs(standsFolder:GetChildren()) do
         if standOwnedByLocalPlayer(stand) then
-            return true
+            return stand
         end
     end
-    return false
+    return nil
 end
 
 local function performDonationSpin()
@@ -1920,11 +2000,12 @@ local function claimEmptyStands()
     if claimLock then return false end
     claimLock = true
     local function _run()
-    local standsFolder = Workspace:FindFirstChild("Stands") or Workspace:WaitForChild("Stands", 5)
+    local standsFolder = getStandsFolder() or Workspace:WaitForChild("Stands", 5) or getStandsFolder()
     if not standsFolder then
         notify("Booth Claim", "No Stands folder found.", 4)
         return false
     end
+    if findOwnedStand(standsFolder) then return true end
 
     local remote = ReplicatedStorage:FindFirstChild("ClaimStand") or ReplicatedStorage:WaitForChild("ClaimStand", 5)
     if not remote then
@@ -1940,7 +2021,7 @@ local function claimEmptyStands()
 
     local candidates = {}
     for _, stand in ipairs(standsList) do
-        if stand and stand.Parent then
+        if stand.Parent == standsFolder and isStand(stand) then
             local slot = getStandId(stand)
             local ownerEmpty = not isStandClaimed(stand)
             if slot and ownerEmpty then
@@ -1972,10 +2053,20 @@ local function claimEmptyStands()
     local function isOwnedByLocalPlayer(target)
         local deadline = os.clock() + 2
         repeat
+            if not isStand(target.stand) then
+                -- Claiming can replace the default model with the player's booth skin.
+                local currentFolder = getStandsFolder()
+                local replacement = currentFolder and findOwnedStand(currentFolder)
+                if replacement then
+                    target.stand = replacement
+                    return true
+                end
+                target.stand = findStandById(target.slot) or target.stand
+            end
             if standOwnedByLocalPlayer(target.stand) then
                 return true
             end
-            if isStandClaimed(target.stand) then
+            if isStand(target.stand) and isStandClaimed(target.stand) then
                 return false
             end
             task.wait(0.1)
@@ -2015,7 +2106,7 @@ local function claimEmptyStands()
                     if finalPos and finalDir then
                         moveCharacterToPosition(finalPos, "teleport", finalDir)
                     end
-                    notify("Booth Claim", ("Stand ownership verified for %s on slot %d"):format(tostring(LocalPlayer.Name), slot), 3)
+                    notify("Booth Claim", "Stand ownership verified.", 3)
                     return true
                 end
 
@@ -2098,6 +2189,7 @@ local ui = UIModule.create({
         resolveDonationDonor = resolveDonationDonor,
         sendPlainWebhook = sendPlainWebhook,
         serverHopNow = serverHopNow,
+        supportsVoiceHop = game.GameId == VOICE_UNIVERSE_ID,
         serverSearchAttempt = serverSearchAttempt,
         resetServerHopAttemptCount = function() serverHopAttemptCount = 0 end,
         simulateTouchTapPulse = simulateTouchTapPulse,
