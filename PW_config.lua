@@ -2,6 +2,12 @@ local Config = {}
 local LEGACY_DEFAULT_BOOTH_TEXT = '<font color="#3afdd6" face="Arial">💸i am satisfied with any amount of R$ you give me (: 💸</font>'
 local GOAL_BAR_COLOR_NAMES = {green = true, pink = true, yellow = true, blue = true, red = true}
 
+function Config.normalizeVoiceHopChance(value)
+    local chance = tonumber(value)
+    if not chance or chance ~= chance then return 35 end
+    return math.clamp(math.round(chance), 25, 50)
+end
+
 function Config.initializeSettings(settings, touchEnabled, defaultBoothText)
     settings.serverJoinAlerts = settings.serverJoinAlerts == true
     settings.gamepassId = tostring(settings.gamepassId or "")
@@ -22,6 +28,8 @@ function Config.initializeSettings(settings, touchEnabled, defaultBoothText)
     settings.hopRange = tostring(settings.hopRange or "19-22")
     settings.autoServerHop = settings.autoServerHop == true
     settings.autoHopSearchSource = settings.autoHopSearchSource == "ingame" and "ingame" or "roblox"
+    settings.voiceHopEnabled = settings.voiceHopEnabled == true
+    settings.voiceHopChance = Config.normalizeVoiceHopChance(settings.voiceHopChance)
     settings.populationThreshold = math.clamp(math.floor(tonumber(settings.populationThreshold) or 17), 2, 24)
     settings.persistToggles = settings.persistToggles or false
     settings.touchPreventAFK = settings.touchPreventAFK or (touchEnabled and true or false)
@@ -88,6 +96,8 @@ function Config.create(dependencies)
             populationHopper = settings.populationHopper,
             populationThreshold = settings.populationThreshold,
             autoHopSearchSource = settings.autoHopSearchSource,
+            voiceHopEnabled = settings.voiceHopEnabled == true,
+            voiceHopChance = Config.normalizeVoiceHopChance(settings.voiceHopChance),
             emoteId = settings.emoteId,
             boothText = settings.boothText,
             staffHop = settings.staffHop,
@@ -188,6 +198,8 @@ function Config.create(dependencies)
         if decoded.autoHopSearchSource ~= nil then
             settings.autoHopSearchSource = decoded.autoHopSearchSource == "ingame" and "ingame" or "roblox"
         end
+        if decoded.voiceHopEnabled ~= nil then settings.voiceHopEnabled = decoded.voiceHopEnabled == true end
+        if decoded.voiceHopChance ~= nil then settings.voiceHopChance = Config.normalizeVoiceHopChance(decoded.voiceHopChance) end
         if decoded.populationThreshold ~= nil then
             settings.populationThreshold = math.clamp(math.floor(tonumber(decoded.populationThreshold) or settings.populationThreshold or 17), 2, 24)
         end
