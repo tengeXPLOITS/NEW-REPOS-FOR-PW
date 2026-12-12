@@ -42,12 +42,9 @@ function UI.create(dependencies)
     local WebhookUIModule = assert(dependencies.WebhookUIModule, "Webhook UI module is required")
 
     do
-        local ok, playerGui = pcall(function()
-            return LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 6)
-        end)
-        if not (ok and playerGui) then
-            notify("UI", "PlayerGui not available; UI disabled.", 5)
-        else
+        local playerGui = assert(dependencies.playerGui or LocalPlayer:FindFirstChildOfClass("PlayerGui")
+            or LocalPlayer:WaitForChild("PlayerGui", 6), "PlayerGui is not available")
+        do
             local Http = HttpService
             local CONFIG_PATH = "pls_wait_config.json"
 
@@ -337,8 +334,6 @@ function UI.create(dependencies)
                     elseif object:IsA("UIGradient") then
                         if object.Parent and object.Parent.Name == "TitleBar" then
                             object.Color = ColorSequence.new(WINTER_COLORS.titleTop, WINTER_COLORS.titleBottom)
-                        elseif object.Parent and object.Parent.Name == "PlsWaitToggle" then
-                            object.Color = ColorSequence.new(WINTER_COLORS.panel, WINTER_COLORS.active)
                         else
                             object.Color = ColorSequence.new(WINTER_COLORS.panel, WINTER_COLORS.background)
                         end
@@ -456,26 +451,14 @@ function UI.create(dependencies)
 
             local ensureSpinPart = SpinFeature.ensureSpinPart
 
-            -- Keep one UI/controller per server so reruns cannot stack event handlers.
-            local SharedEnv = (type(getgenv) == "function" and getgenv()) or _G
-            local currentServerKey = tostring(game.PlaceId) .. ":" .. tostring(game.JobId)
-            if SharedEnv.PLS_WAIT_SCRIPT_LOADED and SharedEnv.PLS_WAIT_SCRIPT_SERVER_KEY == currentServerKey then
-                notify("PLS WAIT", "Already running in this server; duplicate start ignored.", 4)
-                return
-            end
-            SharedEnv.PLS_WAIT_SCRIPT_LOADED = true
-            SharedEnv.PLS_WAIT_SCRIPT_SERVER_KEY = currentServerKey
-            pcall(function()
-                local existing = playerGui:FindFirstChild("PlsWaitUI")
-                if existing then pcall(function() existing:Destroy() end) end
-                SharedEnv.PLS_WAIT_UI_LOADED = nil
-            end)
+            local existing = playerGui:FindFirstChild("PlsWaitUI")
+            if existing then return existing end
             local screen = Instance.new("ScreenGui")
             screen.Name = "PlsWaitUI"
             screen.ResetOnSpawn = false
             screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+            screen.Enabled = false
             screen.Parent = playerGui
-            SharedEnv.PLS_WAIT_UI_LOADED = true
 
             local hopStatusBox = Instance.new("Frame")
             hopStatusBox.Name = "ServerHopStatusBox"
@@ -671,48 +654,6 @@ function UI.create(dependencies)
                 end
             end)
 
-            -- Mini toggle button for open/close (persistent, outside mainFrame)
-            local uiToggle = Instance.new("ImageButton")
-            uiToggle.Name = "PlsWaitToggle"
-            uiToggle.Size = UDim2.new(0, 48, 0, 48)
-            uiToggle.Position = UDim2.new(0, 8, 0, 8)
-            uiToggle.AnchorPoint = Vector2.new(0,0)
-            uiToggle.BackgroundColor3 = WINTER_COLORS.background
-            uiToggle.BackgroundTransparency = 0
-            uiToggle.BorderSizePixel = 0
-            uiToggle.Image = ""
-            uiToggle.Active = true
-            uiToggle.ZIndex = 1001
-            uiToggle.Parent = screen
-            local togCorner = Instance.new("UICorner")
-            togCorner.CornerRadius = UDim.new(0.5, 0)
-            togCorner.Parent = uiToggle
-            local togGradient = Instance.new("UIGradient")
-            togGradient.Color = ColorSequence.new{
-                ColorSequenceKeypoint.new(0, WINTER_COLORS.panel),
-                ColorSequenceKeypoint.new(1, WINTER_COLORS.active),
-            }
-            togGradient.Rotation = 90
-            togGradient.Parent = uiToggle
-            local togStroke = Instance.new("UIStroke")
-            togStroke.Color = WINTER_COLORS.edge
-            togStroke.Thickness = 1
-            togStroke.Parent = uiToggle
-            local togLabel = Instance.new("TextLabel")
-            togLabel.Text = "PLS WAIT"
-            togLabel.Size = UDim2.new(1, -8, 1, -8)
-            togLabel.Position = UDim2.new(0, 4, 0, 4)
-            togLabel.BackgroundTransparency = 1
-            togLabel.TextColor3 = Color3.fromRGB(242, 242, 242)
-            togLabel.Font = Enum.Font.GothamBold
-            togLabel.TextScaled = true
-            togLabel.TextWrapped = true
-            togLabel.TextYAlignment = Enum.TextYAlignment.Center
-            togLabel.TextXAlignment = Enum.TextXAlignment.Center
-            togLabel.ZIndex = 1002
-            togLabel.Parent = uiToggle
-            uiToggle.Visible = true
-
             -- Compact window with a tab rail and a separate control panel.
             local MAIN_W, MAIN_H = 620, 500
             local LEFT_W = 150
@@ -792,7 +733,6 @@ function UI.create(dependencies)
             liveUsersStroke.Parent = liveUsersLabel
             titleLblTop.Size = UDim2.new(1, -278, 0, 36)
 
-            local trackerBusy = false
             local trackerSessionId = HttpService:GenerateGUID(false)
             local trackerEndpoint = "https://pw-presence-tracker.pw-presence-tracker.workers.dev"
             local function trackerRequest(path, method, payload)
@@ -824,29 +764,25 @@ function UI.create(dependencies)
                     jobId = tostring(game.JobId),
                 })
             end
-            task.spawn(function()
+            local function trackPresence()
+                if not screen.Parent then return end
                 while screen.Parent do
-                    if not trackerBusy then
-                        trackerBusy = true
-                        local stats = sendPresenceHeartbeat()
-                        if stats and tonumber(stats.activeUiUsers) then
-                            liveUsersLabel.Text = "LIVE UI SESSIONS: " .. tostring(stats.activeUiUsers)
-                            liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
-                            liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
-                        else
-                            liveUsersLabel.Text = "LIVE UI SESSIONS: —"
-                            liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
-                            liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
-                        end
-                        trackerBusy = false
+                    local stats = sendPresenceHeartbeat()
+                    if not screen.Parent then break end
+                    if stats and tonumber(stats.activeUiUsers) then
+                        liveUsersLabel.Text = "LIVE UI SESSIONS: " .. tostring(stats.activeUiUsers)
+                    else
+                        liveUsersLabel.Text = "LIVE UI SESSIONS: —"
                     end
+                    liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
+                    liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
                     task.wait(30)
                 end
                 trackerRequest("/v1/leave", "POST", {
                     sessionId = trackerSessionId,
                     placeId = tostring(game.PlaceId),
                 })
-            end)
+            end
 
             -- Chevron folds the window down to its title bar, like the older UI.
             local titleChevron = Instance.new("TextButton")
@@ -867,45 +803,6 @@ function UI.create(dependencies)
 
             -- Dragging logic (mouse + touch)
             do
-                local togglePointer, toggleStart, togglePosition
-                local toggleMoved = false
-                uiToggle.InputBegan:Connect(function(input)
-                    if togglePointer or (input.UserInputType ~= Enum.UserInputType.MouseButton1
-                        and input.UserInputType ~= Enum.UserInputType.Touch) then return end
-                    togglePointer = input
-                    toggleStart = input.Position
-                    togglePosition = Vector2.new(uiToggle.Position.X.Offset, uiToggle.Position.Y.Offset)
-                    toggleMoved = false
-                end)
-                local toggleMoveConnection = UserInputService.InputChanged:Connect(function(input)
-                    if not togglePointer then return end
-                    local mouseDrag = togglePointer.UserInputType == Enum.UserInputType.MouseButton1
-                        and input.UserInputType == Enum.UserInputType.MouseMovement
-                    local touchDrag = togglePointer.UserInputType == Enum.UserInputType.Touch and input == togglePointer
-                    if not mouseDrag and not touchDrag then return end
-                    local delta = input.Position - toggleStart
-                    if delta.Magnitude >= 6 then toggleMoved = true end
-                    if not toggleMoved then return end
-                    local camera = workspace.CurrentCamera
-                    local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
-                    local maxX = math.max(8, viewport.X - uiToggle.AbsoluteSize.X - 8)
-                    local maxY = math.max(8, viewport.Y - uiToggle.AbsoluteSize.Y - 8)
-                    uiToggle.Position = UDim2.fromOffset(
-                        math.clamp(togglePosition.X + delta.X, 8, maxX),
-                        math.clamp(togglePosition.Y + delta.Y, 8, maxY)
-                    )
-                end)
-                local toggleEndConnection = UserInputService.InputEnded:Connect(function(input)
-                    if not togglePointer then return end
-                    if input ~= togglePointer and not (togglePointer.UserInputType == Enum.UserInputType.MouseButton1
-                        and input.UserInputType == Enum.UserInputType.MouseButton1) then return end
-                    togglePointer, toggleStart, togglePosition = nil, nil, nil
-                end)
-                screen.Destroying:Connect(function()
-                    toggleMoveConnection:Disconnect()
-                    toggleEndConnection:Disconnect()
-                end)
-
                 local dragging = false
                 local dragInput = nil
                 local dragStart = nil
@@ -929,75 +826,19 @@ function UI.create(dependencies)
                         end)
                     end
                 end)
-                UserInputService.InputChanged:Connect(function(input)
-                    if input == dragInput and dragging then
+                local dragConnection = UserInputService.InputChanged:Connect(function(input)
+                    if not dragging then return end
+                    if input == dragInput or (dragInput.UserInputType == Enum.UserInputType.MouseButton1
+                        and input.UserInputType == Enum.UserInputType.MouseMovement) then
                         pcall(update, input)
                     end
                 end)
-                local originalMainPos = mainFrame.Position
-                local minimized = false
-                local transitioning = false
+                screen.Destroying:Connect(function() dragConnection:Disconnect() end)
                 local collapsed = false
                 local collapsing = false
                 local foldedContents = {}
-                local dockPosition = UDim2.new(0, 8, 0, 56)
-                local transitionInfo = TweenInfo.new(0.36, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
-
-                local function playTransition(isMinimizing)
-                    if transitioning or collapsing or minimized == isMinimizing then return end
-                    transitioning = true
-
-                    if isMinimizing then
-                        originalMainPos = mainFrame.Position
-                    else
-                        mainFrame.Visible = true
-                        mainFrame.Position = dockPosition
-                        mainFrame.Size = UDim2.new(0, 48, 0, 48)
-                        mainFrame.BackgroundTransparency = 0.18
-                        titleBar.Size = UDim2.new(1, 0, 0, 0)
-                        titleBar.BackgroundTransparency = 1
-                        titleLblTop.TextTransparency = 1
-                        titleChevron.TextTransparency = 1
-                    end
-
-                    local frameTween = TweenService:Create(mainFrame, transitionInfo, {
-                        Position = isMinimizing and dockPosition or originalMainPos,
-                        Size = isMinimizing and UDim2.new(0, 48, 0, 48)
-                            or UDim2.new(0, MAIN_W, 0, collapsed and 36 or MAIN_H),
-                        BackgroundTransparency = isMinimizing and 0.18 or 0,
-                    })
-                    TweenService:Create(titleBar, transitionInfo, {
-                        Size = isMinimizing and UDim2.new(1, 0, 0, 0) or UDim2.new(1, 0, 0, 36),
-                        BackgroundTransparency = isMinimizing and 1 or 0,
-                    }):Play()
-                    TweenService:Create(titleLblTop, transitionInfo, {
-                        TextTransparency = isMinimizing and 1 or 0,
-                    }):Play()
-                    TweenService:Create(titleChevron, transitionInfo, {
-                        TextTransparency = isMinimizing and 1 or 0,
-                    }):Play()
-                    frameTween:Play()
-                    frameTween.Completed:Connect(function(playbackState)
-                        if playbackState == Enum.PlaybackState.Completed then
-                            minimized = isMinimizing
-                            if isMinimizing then
-                                mainFrame.Visible = false
-                            end
-                        end
-                        transitioning = false
-                    end)
-                end
-
-                local function minimizeUI()
-                    playTransition(true)
-                end
-
-                local function restoreUI()
-                    playTransition(false)
-                end
-
                 titleChevron.MouseButton1Click:Connect(function()
-                    if transitioning or collapsing or minimized then return end
+                    if collapsing then return end
                     collapsing = true
                     collapsed = not collapsed
                     if not collapsed then
@@ -1027,10 +868,6 @@ function UI.create(dependencies)
                         collapsing = false
                     end)
                     fold:Play()
-                end)
-                uiToggle.MouseButton1Click:Connect(function()
-                    if toggleMoved then toggleMoved = false; return end
-                    if minimized then restoreUI() else minimizeUI() end
                 end)
             end
             local mainCorner = Instance.new("UICorner")
@@ -2532,8 +2369,8 @@ function UI.create(dependencies)
                 local landedPlayers = tonumber(pendingServerHopWebhook.players) or 0
                 SETTINGS.serverHopStatus = ("Success — joined a %d-player server"):format(landedPlayers)
                 SETTINGS.serverHopActive = true
-                pcall(function()
-                    sendPlainWebhook(("@%s serverhopped"):format(tostring(LocalPlayer.Name)))
+                task.defer(function()
+                    pcall(sendPlainWebhook, ("@%s serverhopped"):format(tostring(LocalPlayer.Name)))
                 end)
                 task.delay(8, function()
                     SETTINGS.serverHopActive = false
@@ -2608,9 +2445,12 @@ function UI.create(dependencies)
                     autoServerHopTask = nil
                 end)
             end
+            applyWinterTheme(screen)
+            SpinFeature.startBoothReturnMonitor()
+            screen.Enabled = true
+            task.defer(trackPresence)
+            return screen
         end
-        applyWinterTheme(screen)
-        SpinFeature.startBoothReturnMonitor()
     end
 end
 
