@@ -285,9 +285,60 @@ function UI.create(dependencies)
                 titleTop = Color3.fromRGB(49, 84, 107),
                 titleBottom = Color3.fromRGB(31, 56, 76),
             }
+            local function readToggleState(button)
+                local text = button.Text:upper()
+                if text == "ON" or text:match(": ON$") then return true end
+                if text == "OFF" or text:match(": OFF$") then return false end
+                return nil
+            end
             local function buttonUsesActiveColor(button)
-                local text = string.upper(tostring(button.Text or ""))
-                return button:GetAttribute("WinterSelected") == true or text == "ON" or text:match(": ON$") ~= nil
+                return button:GetAttribute("WinterSelected") == true or readToggleState(button) == true
+            end
+            local function addButtonSounds(screen)
+                local function makeSound(name, volume, speed)
+                    local sound = Instance.new("Sound")
+                    sound.Name = name
+                    sound.SoundId = "rbxasset://sounds/volume_slider.ogg"
+                    sound.Volume = volume
+                    sound.PlaybackSpeed = speed
+                    sound.Parent = screen
+                    return sound
+                end
+
+                local hoverSound = makeSound("ButtonHover", 0.10, 2.5)
+                local enableSound = makeSound("SettingEnabled", 0.22, 1.15)
+                local lastHoverAt = -math.huge
+                local connected = setmetatable({}, {__mode = "k"})
+                local function connectButton(button)
+                    if not button:IsA("GuiButton") or connected[button] then return end
+                    connected[button] = true
+                    button.MouseEnter:Connect(function()
+                        if not screen.Enabled or not button.Visible or not button.Interactable or enableSound.IsPlaying then return end
+                        local now = os.clock()
+                        if now - lastHoverAt < 0.09 then return end
+                        lastHoverAt = now
+                        hoverSound:Stop()
+                        hoverSound:Play()
+                    end)
+                    if not button:IsA("TextButton") then return end
+                    local enabled = readToggleState(button)
+                    if enabled == nil then return end
+                    button:GetPropertyChangedSignal("Text"):Connect(function()
+                        local nextEnabled = readToggleState(button)
+                        if nextEnabled == nil then return end
+                        local turnedOn = nextEnabled and not enabled
+                        enabled = nextEnabled
+                        if turnedOn and screen.Enabled and button:IsDescendantOf(screen) then
+                            hoverSound:Stop()
+                            enableSound:Stop()
+                            enableSound:Play()
+                        end
+                    end)
+                end
+                for _, object in ipairs(screen:GetDescendants()) do
+                    connectButton(object)
+                end
+                screen.DescendantAdded:Connect(connectButton)
             end
             local function applyWinterStyle(object)
                 pcall(function()
@@ -2452,6 +2503,7 @@ function UI.create(dependencies)
                 end)
             end
             applyWinterTheme(screen)
+            addButtonSounds(screen)
             SpinFeature.startBoothReturnMonitor()
             screen.Enabled = true
             task.defer(trackPresence)
