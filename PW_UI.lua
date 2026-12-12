@@ -311,9 +311,9 @@ function UI.create(dependencies)
                     return sound
                 end
 
-                local hoverSound = makeSound("ButtonHover", clickId, 0.50)
-                local actionSound = makeSound("ButtonTap", clickId, 0.85)
-                local toggleSound = makeSound("SettingToggle", toggleId, 1.00)
+                local hoverSound = makeSound("ButtonHover", clickId, 1.25)
+                local actionSound = makeSound("ButtonTap", clickId, 2.10)
+                local toggleSound = makeSound("SettingToggle", toggleId, 2.50)
                 local fallback = makeSound("ButtonSoundFallback", "rbxasset://sounds/volume_slider.ogg", 0.35, 1.5)
                 local sounds = {hoverSound, actionSound, toggleSound, fallback}
                 task.defer(function()
@@ -322,11 +322,11 @@ function UI.create(dependencies)
                 end)
 
                 local playingSound
-                local togglePlaying = false
+                local currentEffect
                 local function play(sound)
                     if playingSound then playingSound:Stop() end
                     playingSound = sound.IsLoaded and sound or fallback
-                    togglePlaying = sound == toggleSound
+                    currentEffect = sound
                     if playingSound == fallback then fallback.Volume = sound.Volume end
                     playingSound:Play()
                 end
@@ -338,6 +338,7 @@ function UI.create(dependencies)
                     connected[button] = true
                     button.MouseEnter:Connect(function()
                         if not screen.Enabled or not button.Visible or not button.Interactable then return end
+                        if currentEffect ~= hoverSound and playingSound and playingSound.IsPlaying then return end
                         local now = os.clock()
                         if now - lastHoverAt < 0.12 or now - lastActionAt < 0.18 then return end
                         lastHoverAt = now
@@ -349,7 +350,7 @@ function UI.create(dependencies)
                         button.Activated:Connect(function()
                             if screen.Enabled and button:IsDescendantOf(screen) then
                                 local now = os.clock()
-                                if togglePlaying and playingSound.IsPlaying and now - lastActionAt < 0.06 then return end
+                                if currentEffect == toggleSound and playingSound.IsPlaying and now - lastActionAt < 0.06 then return end
                                 lastActionAt = now
                                 play(actionSound)
                             end
