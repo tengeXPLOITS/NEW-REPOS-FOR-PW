@@ -116,16 +116,28 @@ function Module.create(context)
                     else
                         mn, mx = parseRange(txt)
                         if not mn then
-                            notify("Server Hop", "Invalid hop range (use N, MIN-MAX or 'any').", 4)
-                            return
+                            local reason = "Enter a player range like 19–22, or type any."
+                            notify("Server Hop", reason, 4)
+                            return reason
                         end
                     end
                     state.hopRangeText = txt
                     SETTINGS.hopRange = txt
                     pcall(SaveSettings)
                     -- Use the shared retry controller so the live status and timeout fallback apply.
-                    pcall(function() button.Active = false; button.Text = "Searching..." end)
-                    state.manualHopTask = serverHopNow(mn, mx, true, searchSource)
+                    local hopTask, reason = serverHopNow(mn, mx, true, searchSource)
+                    if not hopTask then return reason end
+                    state.manualHopTask = hopTask
+                    local caption = button.Text
+                    button.Interactable = false
+                    button.Text = "Searching…"
+                    task.spawn(function()
+                        while button.Parent and coroutine.status(hopTask) ~= "dead" do task.wait(0.25) end
+                        if button.Parent then
+                            button.Text = caption
+                            button.Interactable = true
+                        end
+                    end)
                 end
 
                 local robloxSearchButton = Instance.new("TextButton")
@@ -159,6 +171,79 @@ function Module.create(context)
                 gameListSearchButton.MouseButton1Click:Connect(function()
                     performSelectedSearch("ingame", gameListSearchButton)
                 end)
+
+                if context.supportsVoiceHop then
+                    local width = UDim2.new(1/3, -12, 0, 48)
+                    robloxSearchButton.Size = width
+                    gameListSearchButton.Size = width
+                    gameListSearchButton.Position = UDim2.new(1/3, 2, 0, 108)
+
+                    local voiceSearchButton = Instance.new("TextButton")
+                    voiceSearchButton.Name = "VoiceServerSearch"
+                    voiceSearchButton.Size = width
+                    voiceSearchButton.Position = UDim2.new(2/3, -2, 0, 108)
+                    voiceSearchButton.Text = "Search VC Servers"
+                    voiceSearchButton.TextSize = 16
+                    voiceSearchButton.TextWrapped = true
+                    voiceSearchButton.Parent = frame
+                    styleButton(voiceSearchButton)
+
+                    local voiceHint = Instance.new("TextLabel")
+                    voiceHint.Size = UDim2.new(1, -20, 0, 24)
+                    voiceHint.Position = UDim2.fromOffset(10, 78)
+                    voiceHint.BackgroundTransparency = 1
+                    voiceHint.TextSize = 14
+                    voiceHint.TextWrapped = true
+                    voiceHint.Text = "VC servers require Roblox Voice Chat access."
+                    voiceHint.Parent = frame
+                    voiceSearchButton.Activated:Connect(function()
+                        voiceHint.Text = performSelectedSearch("voice", voiceSearchButton)
+                            or "VC servers require Roblox Voice Chat access."
+                    end)
+
+                    if context.normalizeVoiceHopChance then
+                        local voiceToggle = Instance.new("TextButton")
+                        voiceToggle.Name = "VoiceHopToggle"
+                        voiceToggle.Size = UDim2.fromOffset(132, 26)
+                        voiceToggle.Position = UDim2.fromOffset(10, 368)
+                        voiceToggle.TextSize = 16
+                        voiceToggle.Text = SETTINGS.voiceHopEnabled and "VC HOP: ON" or "VC HOP: OFF"
+                        voiceToggle.Parent = frame
+                        styleButton(voiceToggle)
+                        voiceToggle.Activated:Connect(function()
+                            SETTINGS.voiceHopEnabled = SETTINGS.voiceHopEnabled ~= true
+                            voiceToggle.Text = SETTINGS.voiceHopEnabled and "VC HOP: ON" or "VC HOP: OFF"
+                            pcall(SaveSettings)
+                        end)
+
+                        local chanceLabel = Instance.new("TextLabel")
+                        chanceLabel.Size = UDim2.fromOffset(190, 26)
+                        chanceLabel.Position = UDim2.fromOffset(154, 368)
+                        chanceLabel.BackgroundTransparency = 1
+                        chanceLabel.TextXAlignment = Enum.TextXAlignment.Left
+                        chanceLabel.TextSize = 15
+                        chanceLabel.Text = "Auto VC chance (25–50%)"
+                        chanceLabel.Parent = frame
+
+                        local chanceBox = Instance.new("TextBox")
+                        chanceBox.Name = "VoiceHopChance"
+                        chanceBox.Size = UDim2.fromOffset(54, 26)
+                        chanceBox.Position = UDim2.fromOffset(348, 368)
+                        chanceBox.TextSize = 16
+                        chanceBox.ClearTextOnFocus = false
+                        local function showChance()
+                            chanceBox.Text = ("%d%%"):format(context.normalizeVoiceHopChance(SETTINGS.voiceHopChance))
+                        end
+                        showChance()
+                        chanceBox.Parent = frame
+                        chanceBox.FocusLost:Connect(function()
+                            local entered = tonumber((chanceBox.Text:gsub("%%$", "")))
+                            if entered then SETTINGS.voiceHopChance = context.normalizeVoiceHopChance(entered) end
+                            showChance()
+                            pcall(SaveSettings)
+                        end)
+                    end
+                end
 
                 -- Population Hopper (background monitor)
                 local popLabel = Instance.new("TextLabel")
@@ -221,7 +306,7 @@ function Module.create(context)
                             SETTINGS.serverHopStatus = "Quiet server prompt detected; hopping to your preferred range..."
                             local txt = (rangeBox and tostring(rangeBox.Text) or state.hopRangeText) or ""
                             local minPlayers, maxPlayers = parseRange(txt)
-                            serverHopNow(minPlayers, maxPlayers, true, SETTINGS.autoHopSearchSource)
+                            serverHopNow(minPlayers, maxPlayers, true, SETTINGS.autoHopSearchSource, true)
                         elseif not promptActive or not populationHopperEnabled then
                             quietPromptHopStarted = false
                         end
@@ -243,7 +328,11 @@ function Module.create(context)
                                     local txt = (rangeBox and tostring(rangeBox.Text) or state.hopRangeText) or ""
                                     local mn, mx = parseRangeGlobal(txt)
                                     pcall(function()
-                                        serverHopNow(mn, mx, true)
+                                        if SETTINGS.voiceHopEnabled then
+                                            serverHopNow(mn, mx, true, SETTINGS.autoHopSearchSource, true)
+                                        else
+                                            serverHopNow(mn, mx, true)
+                                        end
                                     end)
                                 end
                             end
@@ -353,7 +442,7 @@ function Module.create(context)
                                 if not state.autoServerHopEnabled then break end
                                 local txt = state.hopRangeText or "19-22"
                                 local mn, mx = parseRange(txt)
-                                if mn then serverHopNow(mn, mx, true, SETTINGS.autoHopSearchSource) end
+                                if mn then serverHopNow(mn, mx, true, SETTINGS.autoHopSearchSource, true) end
                             end
                             state.autoServerHopTask = nil
                         end)
@@ -508,7 +597,7 @@ function Module.create(context)
                                 end)
                                 local txt = (rangeBox and tostring(rangeBox.Text) or state.hopRangeText) or ""
                                 local minPlayers, maxPlayers = parseRange(txt)
-                                serverHopNow(minPlayers, maxPlayers, true, SETTINGS.autoHopSearchSource)
+                                serverHopNow(minPlayers, maxPlayers, true, SETTINGS.autoHopSearchSource, true)
                             end
                         elseif SETTINGS.userHop ~= true then
                             userHopTriggeredForServer = false
