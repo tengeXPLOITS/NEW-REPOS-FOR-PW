@@ -595,27 +595,12 @@ function UI.create(dependencies)
 
                     local track = Instance.new("Frame")
                     track.Name = "SwitchTrack"
+                    track:SetAttribute("SettingsControlVisual", true)
                     track.Size = UDim2.fromScale(1, 1)
-                    track.BackgroundTransparency = 1
+                    track.BorderSizePixel = 0
                     track.ZIndex = button.ZIndex + 1
+                    rounded(track, 12)
                     track.Parent = button
-
-                    -- Offset rounded ends and a curved bridge form the track silhouette.
-                    local function trackPiece(x, y, width, height, rotation)
-                        local piece = Instance.new("Frame")
-                        piece:SetAttribute("SettingsControlVisual", true)
-                        piece.Position = UDim2.fromOffset(x, y)
-                        piece.Size = UDim2.fromOffset(width, height)
-                        piece.Rotation = rotation
-                        piece.BorderSizePixel = 0
-                        piece.ZIndex = track.ZIndex
-                        rounded(piece, height / 2)
-                        piece.Parent = track
-                        return piece
-                    end
-                    local left = trackPiece(0, 0, 30, 30, 0)
-                    local right = trackPiece(44, 4, 30, 30, 0)
-                    local bridge = trackPiece(12, 5, 50, 24, 6)
 
                     local knob = Instance.new("Frame")
                     knob:SetAttribute("SettingsControlVisual", true)
@@ -636,13 +621,10 @@ function UI.create(dependencies)
                         if previousState == enabled then return end
                         previousState = enabled
                         badge.Text = enabled and "ON" or "OFF"
-                        badge.Position = enabled and UDim2.fromOffset(21, 15) or UDim2.fromOffset(53, 19)
-                        local trackColor = enabled and UI_COLORS.active or UI_COLORS.input
-                        left.BackgroundColor3 = trackColor
-                        right.BackgroundColor3 = trackColor
-                        bridge.BackgroundColor3 = trackColor
+                        badge.Position = UDim2.new(0, enabled and 21 or 53, 0.5, 0)
+                        track.BackgroundColor3 = enabled and UI_COLORS.active or UI_COLORS.input
                         knob.BackgroundColor3 = enabled and UI_COLORS.highlight or UI_COLORS.muted
-                        local position = enabled and UDim2.fromOffset(59, 19) or UDim2.fromOffset(15, 15)
+                        local position = UDim2.new(0, enabled and 57 or 17, 0.5, 0)
                         if motion then motion:Cancel() end
                         if animate then
                             motion = TweenService:Create(knob, TweenInfo.new(0.17, Enum.EasingStyle.Quad), {Position = position})
