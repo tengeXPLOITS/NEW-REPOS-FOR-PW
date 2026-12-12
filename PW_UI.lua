@@ -989,7 +989,7 @@ function UI.create(dependencies)
             titleLblTop.Size = UDim2.new(1, -240, 0, 34)
             titleLblTop.Position = UDim2.fromOffset(46, 0)
             titleLblTop.BackgroundTransparency = 1
-            titleLblTop.Text = "❄ PLS WAIT ❄ / 📧 p9sn"
+            titleLblTop.Text = "@happilymisread on tiktok"
             titleLblTop.Font = Enum.Font.GothamBlack
             titleLblTop.TextSize = 18
             titleLblTop.TextColor3 = Color3.fromRGB(240,240,240)
