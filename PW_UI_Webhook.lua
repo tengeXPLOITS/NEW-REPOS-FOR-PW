@@ -34,24 +34,11 @@ function Module.create(context)
             -- Webhook tab
             do
                 local frame = tabFrames.Webhook
-                local whLabel = Instance.new("TextLabel")
-                whLabel.Size = UDim2.new(0,152,0,26)
-                whLabel.Position = UDim2.new(0,10,0,10)
-                whLabel.Text = "Webhook Enabled"
-                whLabel.TextSize = 15
-                whLabel.TextXAlignment = Enum.TextXAlignment.Left
-                whLabel.BackgroundTransparency = 1
-                whLabel.TextColor3 = Color3.new(1,1,1)
-                whLabel.Parent = frame
-
+                local page = assert(context.createSettingsPage, "Settings page helper is required")(frame, "Webhook")
+                local webhookRow = page.row(10, "Webhook Enabled", "Send donation alerts to your Discord webhook.", 74)
                 local whToggle = Instance.new("TextButton")
-                whToggle.Size = UDim2.new(0,64,0,26)
-                whToggle.Position = UDim2.new(0,172,0,10)
                 whToggle.Text = SETTINGS.webhookToggle and "ON" or "OFF"
-                whToggle.TextSize = 16
-                whToggle.Parent = frame
-                whToggle.BackgroundColor3 = Color3.fromRGB(90,90,90)
-                styleButton(whToggle)
+                page.switch(whToggle, webhookRow)
                 whToggle.MouseButton1Click:Connect(function()
                     SETTINGS.webhookToggle = not SETTINGS.webhookToggle
                     whToggle.Text = SETTINGS.webhookToggle and "ON" or "OFF"
@@ -63,60 +50,55 @@ function Module.create(context)
                     pcall(SaveSettings)
                 end)
 
-                -- follow-on-donation UI removed
-
+                local urlRow = page.row(20, "Webhook URL", nil, nil, 78)
                 local urlBox = Instance.new("TextBox")
-                urlBox.Size = UDim2.new(1, -20, 0, 24)
-                urlBox.Position = UDim2.new(0,10,0,72)
+                urlBox.Size = UDim2.new(1, -24, 0, 33)
+                urlBox.Position = UDim2.fromOffset(12, 33)
                 urlBox.Text = tostring(SETTINGS.webhookUrl or "")
                 urlBox.TextSize = 16
-                urlBox.PlaceholderText = "https://discord.com/api/webhooks..."
+                urlBox.PlaceholderText = "Paste a Discord webhook URL"
                 urlBox.TextXAlignment = Enum.TextXAlignment.Left
                 urlBox.ClearTextOnFocus = false
-                urlBox.TextWrapped = false
-                urlBox.Parent = frame
+                urlBox.Parent = urlRow
+                styleButton(urlBox)
+                local urlPadding = Instance.new("UIPadding")
+                urlPadding.PaddingLeft = UDim.new(0, 8)
+                urlPadding.PaddingRight = UDim.new(0, 8)
+                urlPadding.Parent = urlBox
                 urlBox.FocusLost:Connect(function()
                     SETTINGS.webhookUrl = tostring(urlBox.Text or "")
                     pcall(SaveSettings)
                 end)
 
+                local passRow = page.row(50, "Gamepass ID", "Gamepass used for pending Robux claims.", 144)
                 local gamepassIdBox = Instance.new("TextBox")
-                gamepassIdBox.Size = UDim2.new(0.56, -14, 0, 24)
-                gamepassIdBox.Position = UDim2.new(0, 10, 0, 108)
                 gamepassIdBox.Text = tostring(SETTINGS.gamepassId or "")
-                gamepassIdBox.TextSize = 16
                 gamepassIdBox.PlaceholderText = "Gamepass ID"
-                gamepassIdBox.TextXAlignment = Enum.TextXAlignment.Left
                 gamepassIdBox.ClearTextOnFocus = false
-                gamepassIdBox.Parent = frame
+                page.place(gamepassIdBox, passRow, 144)
                 gamepassIdBox.FocusLost:Connect(function()
                     SETTINGS.gamepassId = tostring(gamepassIdBox.Text or "")
                     pcall(SaveSettings)
                 end)
 
+                local priceRow = page.row(60, "Claim Price", "Price of the claim gamepass.", 104)
                 local claimPriceBox = Instance.new("TextBox")
-                claimPriceBox.Size = UDim2.new(0.44, -16, 0, 24)
-                claimPriceBox.Position = UDim2.new(0.56, 6, 0, 108)
                 claimPriceBox.Text = tostring(SETTINGS.claimPrice or "50")
-                claimPriceBox.TextSize = 16
                 claimPriceBox.PlaceholderText = "Price"
-                claimPriceBox.TextXAlignment = Enum.TextXAlignment.Left
                 claimPriceBox.ClearTextOnFocus = false
-                claimPriceBox.Parent = frame
+                page.place(claimPriceBox, priceRow, 104)
                 claimPriceBox.FocusLost:Connect(function()
                     SETTINGS.claimPrice = tostring(claimPriceBox.Text or "")
                     pcall(SaveSettings)
                 end)
 
+                local claimRow = page.row(70, "Claim Pending", "Start a manual claim for pending Robux.", 126)
                 local claimPendingButton = Instance.new("TextButton")
-                claimPendingButton.Size = UDim2.new(0, 180, 0, 28)
-                claimPendingButton.Position = UDim2.new(0, 10, 0, 144)
                 claimPendingButton.Text = "Claim Pending"
                 claimPendingButton.TextSize = 16
-                claimPendingButton.BackgroundColor3 = Color3.fromRGB(44, 170, 88)
-                claimPendingButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-                claimPendingButton.Parent = frame
-                styleButton(claimPendingButton, Color3.fromRGB(78, 214, 120))
+                page.place(claimPendingButton, claimRow, 126)
+                styleButton(claimPendingButton)
+
 
                 local claimPendingBusy = false
                 local lastAutoClaimAttemptAt = 0
@@ -248,49 +230,25 @@ function Module.create(context)
                     if not started then claimPendingButton.Text = "Claim Pending" end
                 end)
 
+                local autoClaimRow = page.row(30, "Auto Claim Pending", "Repeat every 15 seconds while the balance meets the threshold.", 74)
                 local autoClaimToggle = Instance.new("TextButton")
-                autoClaimToggle.Size = UDim2.new(1, -20, 0, 26)
-                autoClaimToggle.Position = UDim2.new(0, 10, 0, 216)
-                autoClaimToggle.TextSize = 16
                 local function refreshAutoClaimToggle()
-                    autoClaimToggle.Text = SETTINGS.autoClaimPendingRobux
-                        and ("Auto Claim Pending (≥%d): ON"):format(autoClaimThreshold)
-                        or ("Auto Claim Pending (≥%d): OFF"):format(autoClaimThreshold)
-                    autoClaimToggle.BackgroundColor3 = SETTINGS.autoClaimPendingRobux and Color3.fromRGB(44, 170, 88) or Color3.fromRGB(80, 80, 80)
+                    autoClaimToggle.Text = SETTINGS.autoClaimPendingRobux and "ON" or "OFF"
                 end
                 refreshAutoClaimToggle()
-                autoClaimToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
-                autoClaimToggle.Parent = frame
-                styleButton(autoClaimToggle)
-                autoClaimToggle.MouseEnter:Connect(refreshAutoClaimToggle)
-                autoClaimToggle.MouseLeave:Connect(refreshAutoClaimToggle)
+                page.switch(autoClaimToggle, autoClaimRow)
                 autoClaimToggle.MouseButton1Click:Connect(function()
                     SETTINGS.autoClaimPendingRobux = not SETTINGS.autoClaimPendingRobux
                     refreshAutoClaimToggle()
                     pcall(SaveSettings)
                 end)
 
-                local thresholdLabel = Instance.new("TextLabel")
-                thresholdLabel.Size = UDim2.new(0, 200, 0, 24)
-                thresholdLabel.Position = UDim2.new(0, 10, 0, 184)
-                thresholdLabel.Text = "Auto Claim At Or Above"
-                thresholdLabel.TextSize = 15
-                thresholdLabel.BackgroundTransparency = 1
-                thresholdLabel.TextColor3 = Color3.new(1, 1, 1)
-                thresholdLabel.TextXAlignment = Enum.TextXAlignment.Left
-                thresholdLabel.Parent = frame
-
+                local thresholdRow = page.row(40, "Auto Claim At or Above", "Minimum unclaimed Robux for an automatic claim.", 104)
                 local thresholdBox = Instance.new("TextBox")
-                thresholdBox.Size = UDim2.new(0, 70, 0, 24)
-                thresholdBox.Position = UDim2.new(0, 220, 0, 184)
                 thresholdBox.Text = tostring(autoClaimThreshold)
-                thresholdBox.TextSize = 16
                 thresholdBox.PlaceholderText = "50"
                 thresholdBox.ClearTextOnFocus = false
-                thresholdBox.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-                thresholdBox.TextColor3 = Color3.new(1, 1, 1)
-                thresholdBox.Parent = frame
-                styleButton(thresholdBox)
+                page.place(thresholdBox, thresholdRow, 104)
                 thresholdBox.FocusLost:Connect(function()
                     local value = tonumber(thresholdBox.Text)
                     if value and value >= 1 then
@@ -322,14 +280,11 @@ function Module.create(context)
                     end
                 end)
 
+                local testRow = page.row(80, "Test Donation", "Send a sample donation alert.", 126)
                 local donationTestBtn = Instance.new("TextButton")
-                donationTestBtn.Size = UDim2.new(0,160,0,24)
-                donationTestBtn.Position = UDim2.new(0,10,0,252)
-                donationTestBtn.Text = "Test Donation"
+                donationTestBtn.Text = "Run Test"
                 donationTestBtn.TextSize = 16
-                donationTestBtn.BackgroundColor3 = Color3.fromRGB(80,80,80)
-                donationTestBtn.TextColor3 = Color3.fromRGB(255,255,255)
-                donationTestBtn.Parent = frame
+                page.place(donationTestBtn, testRow, 126)
                 styleButton(donationTestBtn)
                 donationTestBtn.MouseButton1Click:Connect(function()
                     local donor, donorName, donorId = nil, nil, nil
