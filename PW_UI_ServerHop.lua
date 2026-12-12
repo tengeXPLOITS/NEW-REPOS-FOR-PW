@@ -33,7 +33,6 @@ function Module.create(context)
     local startDonationMonitor = context.startDonationMonitor
     local stopDonationMonitor = context.stopDonationMonitor
     local styleButton = context.styleButton
-    local styleFeatureLabel = context.styleFeatureLabel
     local tabFrames = context.tabFrames
     local trackerRequest = context.trackerRequest
     local trackerSessionId = context.trackerSessionId
@@ -42,22 +41,12 @@ function Module.create(context)
             -- Server-Hop tab
             do
                 local frame = tabFrames.ServerHop
-                local label = Instance.new("TextLabel")
-                label.Size = UDim2.new(0,200,0,24)
-                label.Position = UDim2.new(0,10,0,8)
-                label.Text = "Server Stay Time (minutes)"
-                label.TextSize = 15
-                label.TextXAlignment = Enum.TextXAlignment.Left
-                label.BackgroundTransparency = 1
-                label.TextColor3 = Color3.new(1,1,1)
-                label.Parent = frame
-
+                local page = assert(context.createSettingsPage, "Settings page helper is required")(frame, "Server Hop")
+                local timeRow = page.row(40, "Server Stay Time", "Minutes to wait before an automatic hop.", 104)
                 local timeBox = Instance.new("TextBox")
-                timeBox.Size = UDim2.new(0,150,0,24)
-                timeBox.Position = UDim2.new(0,220,0,8)
                 timeBox.Text = tostring(state.serverStayTime)
-                timeBox.TextSize = 16
-                timeBox.Parent = frame
+                timeBox.ClearTextOnFocus = false
+                page.place(timeBox, timeRow, 104)
                 timeBox.FocusLost:Connect(function(enter)
                     local n = tonumber(timeBox.Text)
                     if n and n >= 1 and n <= 180 then state.serverStayTime = math.floor(n) end
@@ -66,27 +55,12 @@ function Module.create(context)
                     if SETTINGS.persistToggles then pcall(SaveSettings) end
                 end)
 
-                local rangeLabel = Instance.new("TextLabel")
-                rangeLabel.Size = UDim2.new(0,200,0,24)
-                rangeLabel.Position = UDim2.new(0,10,0,46)
-                rangeLabel.Text = "Preferred Players"
-                rangeLabel.TextSize = 15
-                rangeLabel.TextXAlignment = Enum.TextXAlignment.Left
-                rangeLabel.BackgroundTransparency = 1
-                rangeLabel.TextColor3 = Color3.new(1,1,1)
-                rangeLabel.Parent = frame
-
+                local rangeRow = page.row(20, "Preferred Players", "Enter a range like 19-22, a minimum, or any.", 120)
                 local rangeBox = Instance.new("TextBox")
-                rangeBox.Size = UDim2.new(0,150,0,28)
-                rangeBox.Position = UDim2.new(0,220,0,44)
                 rangeBox.Text = state.hopRangeText or "1-23"
-                rangeBox.TextSize = 16
-                rangeBox.PlaceholderText = "N minimum or MIN-MAX"
-                rangeBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
-                rangeBox.TextColor3 = Color3.fromRGB(255,255,255)
-                local rbCorner = Instance.new("UICorner")
-                rbCorner.Parent = rangeBox
-                rangeBox.Parent = frame
+                rangeBox.PlaceholderText = "19-22"
+                rangeBox.ClearTextOnFocus = false
+                page.place(rangeBox, rangeRow, 120)
                 rangeBox.FocusLost:Connect(function()
                     local txt = tostring(rangeBox.Text or "")
                     local lowered = txt:lower():gsub("%s+", "")
@@ -140,153 +114,63 @@ function Module.create(context)
                     end)
                 end
 
-                local robloxSearchButton = Instance.new("TextButton")
-                robloxSearchButton.Size = UDim2.new(0,180,0,48)
-                robloxSearchButton.Position = UDim2.new(0,10,0,108)
-                robloxSearchButton.Text = "Search Roblox (Fast)"
-                robloxSearchButton.TextWrapped = true
-                robloxSearchButton.TextSize = 16
-                robloxSearchButton.BackgroundColor3 = Color3.fromRGB(90,90,90)
-                robloxSearchButton.TextColor3 = Color3.fromRGB(255,255,255)
-                local robloxSearchCorner = Instance.new("UICorner")
-                robloxSearchCorner.Parent = robloxSearchButton
-                robloxSearchButton.Parent = frame
-                styleButton(robloxSearchButton)
-                robloxSearchButton.MouseButton1Click:Connect(function()
-                    performSelectedSearch("roblox", robloxSearchButton)
-                end)
-
-                local gameListSearchButton = Instance.new("TextButton")
-                gameListSearchButton.Size = UDim2.new(0,180,0,48)
-                gameListSearchButton.Position = UDim2.new(0,198,0,108)
-                gameListSearchButton.Text = "Search In-Game (Slow)"
-                gameListSearchButton.TextWrapped = true
-                gameListSearchButton.TextSize = 16
-                gameListSearchButton.BackgroundColor3 = Color3.fromRGB(90,90,90)
-                gameListSearchButton.TextColor3 = Color3.fromRGB(255,255,255)
-                local gameListSearchCorner = Instance.new("UICorner")
-                gameListSearchCorner.Parent = gameListSearchButton
-                gameListSearchButton.Parent = frame
-                styleButton(gameListSearchButton)
-                gameListSearchButton.MouseButton1Click:Connect(function()
-                    performSelectedSearch("ingame", gameListSearchButton)
-                end)
-
-                if context.supportsVoiceHop then
-                    local width = UDim2.new(1/3, -12, 0, 48)
-                    robloxSearchButton.Size = width
-                    gameListSearchButton.Size = width
-                    gameListSearchButton.Position = UDim2.new(1/3, 2, 0, 108)
-
-                    local voiceSearchButton = Instance.new("TextButton")
-                    voiceSearchButton.Name = "VoiceServerSearch"
-                    voiceSearchButton.Size = width
-                    voiceSearchButton.Position = UDim2.new(2/3, -2, 0, 108)
-                    voiceSearchButton.Text = "Search VC Servers"
-                    voiceSearchButton.TextSize = 16
-                    voiceSearchButton.TextWrapped = true
-                    voiceSearchButton.Parent = frame
-                    styleButton(voiceSearchButton)
-
-                    local voiceHint = Instance.new("TextLabel")
-                    voiceHint.Size = UDim2.new(1, -20, 0, 24)
-                    voiceHint.Position = UDim2.fromOffset(10, 78)
-                    voiceHint.BackgroundTransparency = 1
-                    voiceHint.TextSize = 14
-                    voiceHint.TextWrapped = true
-                    voiceHint.Text = "VC servers require Roblox Voice Chat access."
-                    voiceHint.Parent = frame
-                    voiceSearchButton.Activated:Connect(function()
-                        voiceHint.Text = performSelectedSearch("voice", voiceSearchButton)
-                            or "VC servers require Roblox Voice Chat access."
+                local showVoice = context.supportsVoiceHop
+                local searchRow, _, searchHint = page.row(10, "Find a Server",
+                    showVoice and "VC search requires Voice Chat access." or "Choose a source to start a search.", nil, 92)
+                searchHint.Size = UDim2.new(1, -24, 0, 18)
+                local searchCount = showVoice and 3 or 2
+                local function addSearchButton(index, name, source)
+                    local button = Instance.new("TextButton")
+                    button.Text = name
+                    button.TextSize = 16
+                    button.TextWrapped = true
+                    button.Size = UDim2.new(1 / searchCount, -14, 0, 32)
+                    button.Position = UDim2.new((index - 1) / searchCount, 8, 0, 50)
+                    button.Parent = searchRow
+                    styleButton(button)
+                    button.Activated:Connect(function()
+                        searchHint.Text = performSelectedSearch(source, button)
+                            or (showVoice and "VC search requires Voice Chat access." or "Choose a source to start a search.")
                     end)
-
-                    if context.normalizeVoiceHopChance then
-                        local voiceToggle = Instance.new("TextButton")
-                        voiceToggle.Name = "VoiceHopToggle"
-                        voiceToggle.Size = UDim2.fromOffset(132, 26)
-                        voiceToggle.Position = UDim2.fromOffset(10, 368)
-                        voiceToggle.TextSize = 16
-                        voiceToggle.Text = SETTINGS.voiceHopEnabled and "VC HOP: ON" or "VC HOP: OFF"
-                        voiceToggle.Parent = frame
-                        styleButton(voiceToggle)
-                        voiceToggle.Activated:Connect(function()
-                            SETTINGS.voiceHopEnabled = SETTINGS.voiceHopEnabled ~= true
-                            voiceToggle.Text = SETTINGS.voiceHopEnabled and "VC HOP: ON" or "VC HOP: OFF"
-                            pcall(SaveSettings)
-                        end)
-
-                        local chanceLabel = Instance.new("TextLabel")
-                        chanceLabel.Size = UDim2.fromOffset(190, 26)
-                        chanceLabel.Position = UDim2.fromOffset(154, 368)
-                        chanceLabel.BackgroundTransparency = 1
-                        chanceLabel.TextXAlignment = Enum.TextXAlignment.Left
-                        chanceLabel.TextSize = 15
-                        chanceLabel.Text = "Auto VC chance (25–50%)"
-                        chanceLabel.Parent = frame
-
-                        local chanceBox = Instance.new("TextBox")
-                        chanceBox.Name = "VoiceHopChance"
-                        chanceBox.Size = UDim2.fromOffset(54, 26)
-                        chanceBox.Position = UDim2.fromOffset(348, 368)
-                        chanceBox.TextSize = 16
-                        chanceBox.ClearTextOnFocus = false
-                        local function showChance()
-                            chanceBox.Text = ("%d%%"):format(context.normalizeVoiceHopChance(SETTINGS.voiceHopChance))
-                        end
-                        showChance()
-                        chanceBox.Parent = frame
-                        chanceBox.FocusLost:Connect(function()
-                            local entered = tonumber((chanceBox.Text:gsub("%%$", "")))
-                            if entered then SETTINGS.voiceHopChance = context.normalizeVoiceHopChance(entered) end
-                            showChance()
-                            pcall(SaveSettings)
-                        end)
-                    end
+                end
+                addSearchButton(1, "Roblox", "roblox")
+                addSearchButton(2, "In-Game", "ingame")
+                if showVoice then
+                    addSearchButton(3, "VC Servers", "voice")
                 end
 
-                -- Population Hopper (background monitor)
-                local popLabel = Instance.new("TextLabel")
-                popLabel.Size = UDim2.new(0,200,0,24)
-                popLabel.Position = UDim2.new(0,10,0,226)
-                popLabel.Text = "Population Hopper"
-                popLabel.TextSize = 15
-                popLabel.TextXAlignment = Enum.TextXAlignment.Left
-                popLabel.BackgroundTransparency = 1
-                popLabel.TextColor3 = Color3.new(1,1,1)
-                popLabel.Parent = frame
+                if showVoice and context.normalizeVoiceHopChance then
+                    local voiceRow = page.row(60, "VC Hop", "Try a voice server on some automatic hops.", 74)
+                    local voiceToggle = Instance.new("TextButton")
+                    voiceToggle.Name = "VoiceHopToggle"
+                    voiceToggle.Text = SETTINGS.voiceHopEnabled and "ON" or "OFF"
+                    page.switch(voiceToggle, voiceRow)
+                    voiceToggle.Activated:Connect(function()
+                        SETTINGS.voiceHopEnabled = SETTINGS.voiceHopEnabled ~= true
+                        voiceToggle.Text = SETTINGS.voiceHopEnabled and "ON" or "OFF"
+                        pcall(SaveSettings)
+                    end)
 
+                    local chanceRow = page.row(70, "VC Hop Chance", "Chance per automatic hop, from 25% to 50%.", 150)
+                    page.slider(chanceRow, "VoiceHopChance", 25, 50,
+                        context.normalizeVoiceHopChance(SETTINGS.voiceHopChance), function(value)
+                            SETTINGS.voiceHopChance = value
+                        end, function()
+                            pcall(SaveSettings)
+                        end)
+                end
+
+                local popRow = page.row(80, "Population Hopper", "Hop when this server gets too quiet.", 74)
                 local popToggle = Instance.new("TextButton")
-                popToggle.Size = UDim2.new(0,150,0,24)
-                popToggle.Position = UDim2.new(0,220,0,226)
                 popToggle.Text = SETTINGS.populationHopper and "ON" or "OFF"
-                popToggle.TextSize = 16
-                popToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                popToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                popToggle.Parent = frame
-                local popCorner = Instance.new("UICorner") popCorner.Parent = popToggle
-                styleButton(popToggle)
+                page.switch(popToggle, popRow)
 
-                local thresholdLabel = Instance.new("TextLabel")
-                thresholdLabel.Size = UDim2.new(0,200,0,24)
-                thresholdLabel.Position = UDim2.new(0,10,0,256)
-                thresholdLabel.Text = "Hop When Below (players)"
-                thresholdLabel.TextSize = 15
-                thresholdLabel.TextXAlignment = Enum.TextXAlignment.Left
-                thresholdLabel.BackgroundTransparency = 1
-                thresholdLabel.TextColor3 = Color3.new(1,1,1)
-                thresholdLabel.Parent = frame
-
+                local thresholdRow = page.row(90, "Hop When Below", "Minimum players before hopping.", 104)
                 local thresholdBox = Instance.new("TextBox")
-                thresholdBox.Size = UDim2.new(0,150,0,24)
-                thresholdBox.Position = UDim2.new(0,220,0,256)
                 thresholdBox.Text = tostring(SETTINGS.populationThreshold or 17)
-                thresholdBox.TextSize = 16
                 thresholdBox.ClearTextOnFocus = false
-                thresholdBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
-                thresholdBox.TextColor3 = Color3.fromRGB(255,255,255)
-                thresholdBox.Parent = frame
-                local thrCorner = Instance.new("UICorner") thrCorner.Parent = thresholdBox
+                page.place(thresholdBox, thresholdRow, 104)
+
 
                 local populationHopperEnabled = SETTINGS.populationHopper or false
                 local populationMonitorTask = nil
@@ -377,48 +261,24 @@ function Module.create(context)
                     startPopulationMonitor()
                 end
 
-                local autoLabel = Instance.new("TextLabel")
-                autoLabel.Size = UDim2.new(0,124,0,24)
-                autoLabel.Position = UDim2.new(0,10,0,160)
-                autoLabel.Text = "Auto Server Hop"
-                autoLabel.BackgroundTransparency = 1
-                autoLabel.TextColor3 = Color3.new(1,1,1)
-                autoLabel.Parent = frame
-                styleFeatureLabel(autoLabel)
-                autoLabel.TextSize = 15
-                autoLabel.TextXAlignment = Enum.TextXAlignment.Left
-
+                local autoRow = page.row(30, "Auto Server Hop", "Hop after the selected stay time.", 74)
                 local autoToggle = Instance.new("TextButton")
-                autoToggle.Size = UDim2.new(0,60,0,24)
-                autoToggle.Position = UDim2.new(0,140,0,160)
                 autoToggle.Text = state.autoServerHopEnabled and "ON" or "OFF"
-                autoToggle.TextSize = 16
-                autoToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                autoToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                local atCorner = Instance.new("UICorner")
-                atCorner.Parent = autoToggle
-                autoToggle.Parent = frame
-                styleButton(autoToggle)
+                page.switch(autoToggle, autoRow)
 
+                local sourceRow = page.row(50, "Automatic Search Source", "Used for regular automatic searches.", 122)
                 local autoSourceButton = Instance.new("TextButton")
                 autoSourceButton.Name = "AutoHopSearchSource"
-                autoSourceButton.Size = UDim2.new(0,170,0,24)
-                autoSourceButton.Position = UDim2.new(0,210,0,160)
-                autoSourceButton.Font = Enum.Font.GothamSemibold
                 autoSourceButton.TextSize = 16
-                autoSourceButton.TextColor3 = Color3.fromRGB(255,255,255)
-                autoSourceButton.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                autoSourceButton.Parent = frame
+                page.place(autoSourceButton, sourceRow, 122)
                 local function updateAutoSourceButton()
                     if SETTINGS.autoHopSearchSource == "ingame" then
-                        autoSourceButton.Text = "Auto: In-Game (Slow)"
+                        autoSourceButton.Text = "In-Game  ↔"
                     else
-                        autoSourceButton.Text = "Auto: Roblox (Fast)"
+                        autoSourceButton.Text = "Roblox  ↔"
                     end
                 end
                 updateAutoSourceButton()
-                local autoSourceCorner = Instance.new("UICorner")
-                autoSourceCorner.Parent = autoSourceButton
                 styleButton(autoSourceButton)
                 autoSourceButton.MouseButton1Click:Connect(function()
                     SETTINGS.autoHopSearchSource = SETTINGS.autoHopSearchSource == "ingame" and "roblox" or "ingame"
@@ -449,54 +309,21 @@ function Module.create(context)
                     end
                 end)
 
-                local staffLabel = Instance.new("TextLabel")
-                staffLabel.Size = UDim2.new(0,200,0,24)
-                staffLabel.Position = UDim2.new(0,10,0,192)
-                staffLabel.Text = "Staff Hop"
-                staffLabel.TextSize = 15
-                staffLabel.TextXAlignment = Enum.TextXAlignment.Left
-                staffLabel.BackgroundTransparency = 1
-                staffLabel.TextColor3 = Color3.new(1,1,1)
-                staffLabel.Parent = frame
-
+                local staffRow = page.row(100, "Staff Hop", "Hop if game staff join this server.", 74)
                 local staffToggle = Instance.new("TextButton")
-                staffToggle.Size = UDim2.new(0,150,0,24)
-                staffToggle.Position = UDim2.new(0,220,0,192)
                 staffToggle.Text = SETTINGS.staffHop and "ON" or "OFF"
-                staffToggle.TextSize = 16
-                staffToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                staffToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                local shCorner = Instance.new("UICorner")
-                shCorner.Parent = staffToggle
-                staffToggle.Parent = frame
-                styleButton(staffToggle)
+                page.switch(staffToggle, staffRow)
                 staffToggle.MouseButton1Click:Connect(function()
                     SETTINGS.staffHop = not SETTINGS.staffHop
                     staffToggle.Text = SETTINGS.staffHop and "ON" or "OFF"
                     pcall(SaveSettings)
                 end)
 
-                local friendHopLabel = Instance.new("TextLabel")
-                friendHopLabel.Size = UDim2.new(0,200,0,24)
-                friendHopLabel.Position = UDim2.new(0,10,0,290)
-                friendHopLabel.Text = "Friend Hop"
-                friendHopLabel.TextSize = 15
-                friendHopLabel.TextXAlignment = Enum.TextXAlignment.Left
-                friendHopLabel.BackgroundTransparency = 1
-                friendHopLabel.TextColor3 = Color3.new(1,1,1)
-                friendHopLabel.Parent = frame
-
+                local friendRow = page.row(110, "Friend Hop", "Hop if a Roblox friend is in this server.", 74)
                 local friendHopToggle = Instance.new("TextButton")
-                friendHopToggle.Size = UDim2.new(0,150,0,24)
-                friendHopToggle.Position = UDim2.new(0,220,0,290)
                 friendHopToggle.Text = SETTINGS.friendHop and "ON" or "OFF"
-                friendHopToggle.TextSize = 16
-                friendHopToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                friendHopToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                friendHopToggle.Parent = frame
-                local friendHopCorner = Instance.new("UICorner")
-                friendHopCorner.Parent = friendHopToggle
-                styleButton(friendHopToggle)
+                page.switch(friendHopToggle, friendRow)
+
 
                 local friendHopBusy = false
                 local friendChecks = {}
@@ -555,30 +382,12 @@ function Module.create(context)
                     end
                 end
 
+                local userRow = page.row(120, "User Hop", "Look for another server when a PW session is detected here.", 74)
                 local userHopToggle = Instance.new("TextButton")
                 userHopToggle.Name = "UserHopToggle"
-                userHopToggle.Size = UDim2.new(0,132,0,26)
-                userHopToggle.Position = UDim2.new(0,10,0,326)
-                userHopToggle.Text = SETTINGS.userHop and "USER HOP: ON" or "USER HOP: OFF"
-                userHopToggle.BackgroundColor3 = SETTINGS.userHop and Color3.fromRGB(38,102,70) or Color3.fromRGB(70,70,70)
-                userHopToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                userHopToggle.TextSize = 16
-                userHopToggle.Parent = frame
-                local userHopCorner = Instance.new("UICorner")
-                userHopCorner.Parent = userHopToggle
-                styleButton(userHopToggle)
+                userHopToggle.Text = SETTINGS.userHop and "ON" or "OFF"
+                page.switch(userHopToggle, userRow)
 
-                local userHopDescription = Instance.new("TextLabel")
-                userHopDescription.Size = UDim2.new(1,-162,0,36)
-                userHopDescription.Position = UDim2.new(0,152,0,321)
-                userHopDescription.BackgroundTransparency = 1
-                userHopDescription.Text = "When enabled, you will avoid other people using this UI."
-                userHopDescription.TextColor3 = Color3.fromRGB(220,220,220)
-                userHopDescription.Font = Enum.Font.Gotham
-                userHopDescription.TextSize = 13
-                userHopDescription.TextWrapped = true
-                userHopDescription.TextXAlignment = Enum.TextXAlignment.Left
-                userHopDescription.Parent = frame
 
                 local userHopTriggeredForServer = false
                 task.spawn(function()
@@ -607,8 +416,8 @@ function Module.create(context)
                 end)
                 userHopToggle.MouseButton1Click:Connect(function()
                     SETTINGS.userHop = SETTINGS.userHop ~= true
-                    userHopToggle.Text = SETTINGS.userHop and "USER HOP: ON" or "USER HOP: OFF"
-                    userHopToggle.BackgroundColor3 = SETTINGS.userHop and Color3.fromRGB(38,102,70) or Color3.fromRGB(70,70,70)
+                    userHopToggle.Text = SETTINGS.userHop and "ON" or "OFF"
+
                     pcall(SaveSettings)
                 end)
             end
