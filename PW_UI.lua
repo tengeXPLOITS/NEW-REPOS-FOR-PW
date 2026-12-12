@@ -201,6 +201,10 @@ function UI.create(dependencies)
                     if cfg.autoHopSearchSource ~= nil then
                         SETTINGS.autoHopSearchSource = cfg.autoHopSearchSource == "ingame" and "ingame" or "roblox"
                     end
+                    if cfg.voiceHopEnabled ~= nil then SETTINGS.voiceHopEnabled = cfg.voiceHopEnabled == true end
+                    if cfg.voiceHopChance ~= nil and ConfigModule.normalizeVoiceHopChance then
+                        SETTINGS.voiceHopChance = ConfigModule.normalizeVoiceHopChance(cfg.voiceHopChance)
+                    end
                     if cfg.chatAutoThankYou ~= nil then SETTINGS.chatAutoThankYou = cfg.chatAutoThankYou end
                     if cfg.thankYouMessages ~= nil and type(cfg.thankYouMessages) == "table" then SETTINGS.thankYouMessages = cfg.thankYouMessages end
                     if cfg.autoServerHop ~= nil then autoServerHopEnabled = cfg.autoServerHop end
@@ -2291,6 +2295,8 @@ function UI.create(dependencies)
                 sendPlainWebhook = sendPlainWebhook,
                 serverHopNow = serverHopNow,
                 serverSearchAttempt = serverSearchAttempt,
+                supportsVoiceHop = dependencies.supportsVoiceHop == true,
+                normalizeVoiceHopChance = ConfigModule.normalizeVoiceHopChance,
                 SETTINGS = SETTINGS,
                 simulateTouchTapPulse = simulateTouchTapPulse,
                 SpinFeature = SpinFeature,
@@ -2504,7 +2510,7 @@ function UI.create(dependencies)
                         if not autoServerHopEnabled then break end
                         local txt = hopRangeText or "19-22"
                         local mn, mx = parseRange(txt)
-                        if mn then serverHopNow(mn, mx, true, SETTINGS.autoHopSearchSource) end
+                        if mn then serverHopNow(mn, mx, true, SETTINGS.autoHopSearchSource, true) end
                     end
                     autoServerHopTask = nil
                 end)
