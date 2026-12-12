@@ -299,49 +299,59 @@ function UI.create(dependencies)
                 return button:GetAttribute("WinterSelected") == true or readToggleState(button) == true
             end
             local function addButtonSounds(screen)
-                local function makeSound(name, volume, speed, duration)
+                local clickId = "rbxassetid://139719503904449"
+                local toggleId = "rbxassetid://100772509583336"
+                local function makeSound(name, assetId, volume, speed)
                     local sound = Instance.new("Sound")
                     sound.Name = name
-                    sound.SoundId = "rbxasset://sounds/volume_slider.ogg"
-                    sound.PlaybackSpeed = speed
-                    sound.PlaybackRegionsEnabled = true
-                    sound.PlaybackRegion = NumberRange.new(0, duration * speed)
+                    sound.SoundId = assetId
+                    sound.Volume = volume
+                    sound.PlaybackSpeed = speed or 1
                     sound.Parent = screen
-                    local fade = TweenService:Create(sound, TweenInfo.new(duration, Enum.EasingStyle.Quad), {Volume = 0})
-                    local function play()
-                        fade:Cancel()
-                        sound:Stop()
-                        sound.Volume = volume
-                        sound:Play()
-                        fade:Play()
-                    end
-                    return sound, play
+                    return sound
                 end
 
-                local hoverSound, playHover = makeSound("ButtonHover", 0.055, 1.6, 0.11)
-                local actionSound, playAction = makeSound("ButtonTap", 0.12, 1.18, 0.16)
-                local enableSound, playEnable = makeSound("SettingEnabled", 0.16, 1.03, 0.24)
+                local hoverSound = makeSound("ButtonHover", clickId, 0.30)
+                local actionSound = makeSound("ButtonTap", clickId, 0.55)
+                local toggleSound = makeSound("SettingToggle", toggleId, 0.65)
+                local fallback = makeSound("ButtonSoundFallback", "rbxasset://sounds/volume_slider.ogg", 0.35, 1.5)
+                local sounds = {hoverSound, actionSound, toggleSound, fallback}
+                task.defer(function()
+                    if not screen.Parent then return end
+                    pcall(function() game:GetService("ContentProvider"):PreloadAsync(sounds) end)
+                end)
+
+                local playingSound
+                local togglePlaying = false
+                local function play(sound)
+                    if playingSound then playingSound:Stop() end
+                    playingSound = sound.IsLoaded and sound or fallback
+                    togglePlaying = sound == toggleSound
+                    if playingSound == fallback then fallback.Volume = sound.Volume end
+                    playingSound:Play()
+                end
                 local lastHoverAt = -math.huge
+                local lastActionAt = -math.huge
                 local connected = setmetatable({}, {__mode = "k"})
                 local function connectButton(button)
                     if not button:IsA("GuiButton") or connected[button] then return end
                     connected[button] = true
                     button.MouseEnter:Connect(function()
-                        if not screen.Enabled or not button.Visible or not button.Interactable
-                            or enableSound.IsPlaying or actionSound.IsPlaying then return end
+                        if not screen.Enabled or not button.Visible or not button.Interactable then return end
                         local now = os.clock()
-                        if now - lastHoverAt < 0.09 then return end
+                        if now - lastHoverAt < 0.12 or now - lastActionAt < 0.18 then return end
                         lastHoverAt = now
-                        playHover()
+                        play(hoverSound)
                     end)
                     local enabled
                     if button:IsA("TextButton") then enabled = readToggleState(button) end
                     if enabled == nil then
                         button.Activated:Connect(function()
                             if screen.Enabled and button:IsDescendantOf(screen) then
-                                hoverSound:Stop()
-                                enableSound:Stop()
-                                playAction()
+                                local now = os.clock()
+                                if togglePlaying and playingSound.IsPlaying and now - lastActionAt < 0.06 then return end
+                                lastActionAt = now
+                                play(actionSound)
                             end
                         end)
                         return
@@ -351,14 +361,8 @@ function UI.create(dependencies)
                         if nextEnabled == nil or nextEnabled == enabled then return end
                         enabled = nextEnabled
                         if not screen.Enabled or not button:IsDescendantOf(screen) then return end
-                        hoverSound:Stop()
-                        if enabled then
-                            actionSound:Stop()
-                            playEnable()
-                        else
-                            enableSound:Stop()
-                            playAction()
-                        end
+                        lastActionAt = os.clock()
+                        play(toggleSound)
                     end)
                 end
                 for _, object in ipairs(screen:GetDescendants()) do
@@ -1781,50 +1785,6 @@ function UI.create(dependencies)
                     pcall(SaveSettings)
                 end)
 
-                -- Emote selector / play (Main)
-                local emoteRow = mainPage.row(80, "Emote", nil, nil, 78)
-                local emoteBox = Instance.new("TextBox")
-                emoteBox.Size = UDim2.new(1, -166, 0, 32)
-                emoteBox.Position = UDim2.fromOffset(12, 33)
-                emoteBox.Text = tostring(SETTINGS.emoteId or "")
-                emoteBox.PlaceholderText = "Emote asset ID"
-                emoteBox.TextSize = 16
-                emoteBox.ClearTextOnFocus = false
-                emoteBox.Parent = emoteRow
-                styleButton(emoteBox)
-                emoteBox.FocusLost:Connect(function()
-                    SETTINGS.emoteId = tostring(emoteBox.Text or "")
-                    pcall(SaveSettings)
-                    if SETTINGS.emoteId and tostring(SETTINGS.emoteId) ~= "" then
-                        pcall(function() playEmote(SETTINGS.emoteId) end)
-                    end
-                end)
-
-                local function addEmoteButton(text, right, y, width)
-                    local button = Instance.new("TextButton")
-                    button.Text = text
-                    button.Size = UDim2.fromOffset(width, 29)
-                    button.AnchorPoint = Vector2.new(1, 0)
-                    button.Position = UDim2.new(1, -right, 0, y)
-                    button.Parent = emoteRow
-                    styleButton(button)
-                    return button
-                end
-                local emotePresetBtn = addEmoteButton("Presets", 12, 4, 76)
-                local emotePlayBtn = addEmoteButton("Play", 84, 34, 64)
-                local emoteStopBtn = addEmoteButton("Stop", 12, 34, 64)
-
-                local presetFrame = Instance.new("ScrollingFrame")
-                presetFrame.Position = UDim2.fromOffset(12, 75)
-                presetFrame.Size = UDim2.new(1, -24, 0, 112)
-                presetFrame.BackgroundTransparency = 1
-                presetFrame.BorderSizePixel = 0
-                presetFrame.Visible = false
-                presetFrame.ScrollBarThickness = 4
-                presetFrame.ScrollingDirection = Enum.ScrollingDirection.Y
-                presetFrame.Parent = emoteRow
-
-
                 local presetEmotes = {
                     { name = "Annyeong", id = "9527883498" },
                     { name = "Side To Side", id = "10714366910" },
@@ -1835,101 +1795,216 @@ function UI.create(dependencies)
                     { name = "Shy", id = "10714369325" },
                     { name = "Helicopter", id = "76510079095692" },
                 }
-                presetFrame.CanvasSize = UDim2.new(0,0,0,28 * #presetEmotes)
-                local function closePreset()
-                    presetFrame.Visible = false
-                    emoteRow.Size = UDim2.new(1, 0, 0, 78)
-                end
-                emotePresetBtn.MouseButton1Click:Connect(function()
-                    presetFrame.Visible = not presetFrame.Visible
-                    emoteRow.Size = UDim2.new(1, 0, 0, presetFrame.Visible and 198 or 78)
-                end)
+                local emoteRow, _, emoteStatus = mainPage.row(80, "Emote", "", nil, 110)
+                emoteStatus.Position = UDim2.fromOffset(12, 77)
+                emoteStatus.Size = UDim2.new(1, -24, 0, 25)
 
-                for i, p in ipairs(presetEmotes) do
-                    local b = Instance.new("TextButton")
-                    b.Size = UDim2.new(1, -8, 0, 24)
-                    b.Position = UDim2.new(0, 4, 0, (i-1)*28)
-                    b.Text = (p.name .. " — " .. tostring(p.id))
-                    b.BackgroundColor3 = Color3.fromRGB(36,36,36)
-                    b.TextColor3 = Color3.fromRGB(230,230,230)
-                    b.Parent = presetFrame
-                    styleButton(b)
-                    b.MouseButton1Click:Connect(function()
-                        emoteBox.Text = tostring(p.id)
-                        SETTINGS.emoteId = tostring(p.id)
-                        pcall(SaveSettings)
-                        closePreset()
-                    end)
-                end
+                local presetButton = Instance.new("TextButton")
+                presetButton.Name = "EmotePresetPicker"
+                presetButton.AnchorPoint = Vector2.new(1, 0)
+                presetButton.Position = UDim2.new(1, -12, 0, 7)
+                presetButton.Size = UDim2.fromOffset(156, 29)
+                presetButton.TextSize = 15
+                presetButton.Parent = emoteRow
+                styleButton(presetButton)
 
-                -- emote playback helper
-                local currentEmoteTrack = nil
-                local function stopEmote()
-                    if currentEmoteTrack then
-                        pcall(function() currentEmoteTrack:Stop() end)
-                        pcall(function() currentEmoteTrack:Destroy() end)
-                        currentEmoteTrack = nil
-                    end
-                    SETTINGS.emotePlaying = false
-                    pcall(SaveSettings)
-                end
+                local emoteBox = Instance.new("TextBox")
+                emoteBox.Name = "EmoteAssetId"
+                emoteBox.Size = UDim2.new(1, -168, 0, 32)
+                emoteBox.Position = UDim2.fromOffset(12, 41)
+                emoteBox.Text = tostring(SETTINGS.emoteId or "")
+                emoteBox.PlaceholderText = "Emote asset ID"
+                emoteBox.TextSize = 16
+                emoteBox.ClearTextOnFocus = false
+                emoteBox.Parent = emoteRow
+                styleButton(emoteBox)
 
-                local function playEmote(id)
-                    if not id or tostring(id) == "" then return false end
-                    local ok, char = pcall(function() return LocalPlayer.Character end)
-                    if not ok or not char then
-                        return false
-                    end
-                    local hum = char:FindFirstChildOfClass("Humanoid")
-                    if not hum then return false end
-                    -- ensure Animator exists (some rigs may be missing one initially)
-                    local animator = hum:FindFirstChildOfClass("Animator")
-                    if not animator then
-                        pcall(function()
-                            animator = Instance.new("Animator")
-                            animator.Parent = hum
-                        end)
-                    end
-                    pcall(function()
-                        if currentEmoteTrack then
-                            pcall(function() currentEmoteTrack:Stop() end)
-                            pcall(function() currentEmoteTrack:Destroy() end)
-                            currentEmoteTrack = nil
-                        end
-                        local anim = Instance.new("Animation")
-                        anim.AnimationId = ("rbxassetid://%s"):format(tostring(id))
-                        local track = nil
-                        if animator and animator.LoadAnimation then
-                            track = animator:LoadAnimation(anim)
-                        else
-                            track = hum:LoadAnimation(anim)
-                        end
-                        if track then
-                            pcall(function()
-                                track.Priority = Enum.AnimationPriority.Action
-                                track.Looped = true
-                                currentEmoteTrack = track
-                                task.wait(0.05)
-                                track:Play()
-                            end)
-                            SETTINGS.emotePlaying = true
-                            pcall(SaveSettings)
-                        end
-                    end)
+                local function addEmoteButton(text, right)
+                    local button = Instance.new("TextButton")
+                    button.Text = text
+                    button.Size = UDim2.fromOffset(64, 32)
+                    button.AnchorPoint = Vector2.new(1, 0)
+                    button.Position = UDim2.new(1, -right, 0, 41)
+                    button.Parent = emoteRow
+                    styleButton(button)
+                    return button
                 end
-                emotePlayBtn.MouseButton1Click:Connect(function()
-                    local id = tostring(emoteBox.Text or "")
-                    if id and id ~= "" then pcall(function() playEmote(id) end) end
-                end)
-                emoteStopBtn.MouseButton1Click:Connect(function()
-                    pcall(function() stopEmote() end)
-                end)
+                local emotePlayBtn = addEmoteButton("Play", 84)
+                local emoteStopBtn = addEmoteButton("Stop", 12)
 
-                -- Auto-play emote toggle
+                local presetPanel = Instance.new("Frame")
+                presetPanel.Name = "EmotePresets"
+                presetPanel:SetAttribute("SettingsControlVisual", true)
+                presetPanel.Size = UDim2.new(1, -24, 0, 160)
+                presetPanel.Position = UDim2.fromOffset(12, 104)
+                presetPanel.BackgroundColor3 = UI_COLORS.input
+                presetPanel.BorderSizePixel = 0
+                presetPanel.Visible = false
+                presetPanel.Parent = emoteRow
+                local panelCorner = Instance.new("UICorner")
+                panelCorner.CornerRadius = UDim.new(0, 9)
+                panelCorner.Parent = presetPanel
+                local padding = Instance.new("UIPadding")
+                padding.PaddingTop = UDim.new(0, 8)
+                padding.PaddingLeft = UDim.new(0, 8)
+                padding.PaddingRight = UDim.new(0, 8)
+                padding.Parent = presetPanel
+                local grid = Instance.new("UIGridLayout")
+                grid.FillDirectionMaxCells = 2
+                grid.CellSize = UDim2.new(0.5, -4, 0, 30)
+                grid.CellPadding = UDim2.fromOffset(8, 8)
+                grid.SortOrder = Enum.SortOrder.LayoutOrder
+                grid.Parent = presetPanel
+
                 local autoEmoteToggleRow = mainPage.row(90, "Auto-Play Emote", "Replay the emote you selected.", 74)
                 local autoEmoteToggle = Instance.new("TextButton")
                 autoEmoteToggle.Text = SETTINGS.emotePlaying and "ON" or "OFF"
                 mainPage.switch(autoEmoteToggle, autoEmoteToggleRow)
+
+                local function normalizeEmoteId(value)
+                    local text = tostring(value or ""):match("^%s*(.-)%s*$")
+                    if text == "" then return "" end
+                    return text:match("^(%d+)$") or text:match("^rbxassetid://(%d+)$")
+                end
+                SETTINGS.emoteId = normalizeEmoteId(SETTINGS.emoteId) or ""
+                emoteBox.Text = SETTINGS.emoteId
+
+                local presetButtons = {}
+                local function refreshPresetSelection()
+                    local selectedName
+                    for _, preset in ipairs(presetEmotes) do
+                        local selected = SETTINGS.emoteId == preset.id
+                        local button = presetButtons[preset.id]
+                        button.Text = (selected and "✓  " or "") .. preset.name
+                        button:SetAttribute("WinterSelected", selected)
+                        if selected then selectedName = preset.name end
+                    end
+                    presetButton.Text = (selectedName or "Presets") .. (presetPanel.Visible and "  ▲" or "  ▼")
+                end
+                local function showPresets(open)
+                    presetPanel.Visible = open
+                    emoteRow.Size = UDim2.new(1, 0, 0, open and 274 or 110)
+                    refreshPresetSelection()
+                end
+
+                local currentEmoteTrack
+                local function clearEmoteTrack()
+                    local track = currentEmoteTrack
+                    currentEmoteTrack = nil
+                    if track then
+                        pcall(function()
+                            track:Stop(0.1)
+                            track:Destroy()
+                        end)
+                    end
+                end
+                local function stopEmote()
+                    clearEmoteTrack()
+                    SETTINGS.emotePlaying = false
+                    autoEmoteToggle.Text = "OFF"
+                    pcall(SaveSettings)
+                end
+                local function playEmote(id)
+                    if not id or id == "" then return false, "Choose a preset or enter an emote ID first." end
+                    local char = LocalPlayer.Character
+                    local hum = char and char:FindFirstChildOfClass("Humanoid")
+                    if not hum then return false, "Wait for your character to spawn." end
+
+                    local anim = Instance.new("Animation")
+                    anim.AnimationId = "rbxassetid://" .. id
+                    local loaded, track = pcall(function()
+                        local animator = hum:FindFirstChildOfClass("Animator")
+                        return animator and animator:LoadAnimation(anim) or hum:LoadAnimation(anim)
+                    end)
+                    if not loaded or not track then
+                        anim:Destroy()
+                        return false, "Couldn't load this emote. Try another ID."
+                    end
+                    local played = pcall(function()
+                        track.Priority = Enum.AnimationPriority.Action
+                        track.Looped = true
+                        track:Play(0.12)
+                    end)
+                    anim:Destroy()
+                    if not played then
+                        track:Destroy()
+                        return false, "Couldn't play this emote on your character."
+                    end
+                    clearEmoteTrack()
+                    currentEmoteTrack = track
+                    SETTINGS.emotePlaying = true
+                    autoEmoteToggle.Text = "ON"
+                    pcall(SaveSettings)
+                    return true
+                end
+                local function playSelectedEmote()
+                    local played, reason = playEmote(SETTINGS.emoteId)
+                    emoteStatus.Text = played and "Playing selected emote." or reason
+                end
+                local function selectEmote(id, playNow)
+                    SETTINGS.emoteId = id
+                    emoteBox.Text = id
+                    refreshPresetSelection()
+                    pcall(SaveSettings)
+                    if playNow or (SETTINGS.emotePlaying and id ~= "") then
+                        playSelectedEmote()
+                    else
+                        if id == "" and SETTINGS.emotePlaying then stopEmote() end
+                        emoteStatus.Text = id == "" and "Choose a preset or enter an emote ID." or "Emote selected. Press Play to preview."
+                    end
+                end
+                for index, preset in ipairs(presetEmotes) do
+                    local button = Instance.new("TextButton")
+                    button.LayoutOrder = index
+                    button.TextSize = 15
+                    button.Text = preset.name
+                    button.Parent = presetPanel
+                    styleButton(button)
+                    presetButtons[preset.id] = button
+                    button.Activated:Connect(function()
+                        selectEmote(preset.id)
+                        showPresets(false)
+                    end)
+                end
+                refreshPresetSelection()
+                emoteStatus.Text = SETTINGS.emoteId and SETTINGS.emoteId ~= ""
+                    and "Choose a preset or press Play." or "Choose a preset or enter an emote ID."
+
+                presetButton.Activated:Connect(function() showPresets(not presetPanel.Visible) end)
+                emoteBox.FocusLost:Connect(function(enterPressed)
+                    local id = normalizeEmoteId(emoteBox.Text)
+                    if not id then
+                        emoteBox.Text = tostring(SETTINGS.emoteId or "")
+                        emoteStatus.Text = "Enter a numeric Roblox emote ID."
+                    elseif id ~= tostring(SETTINGS.emoteId or "") or enterPressed then
+                        selectEmote(id, enterPressed)
+                    else
+                        emoteBox.Text = id
+                    end
+                end)
+                emotePlayBtn.Activated:Connect(function()
+                    local id = normalizeEmoteId(emoteBox.Text)
+                    if not id or id == "" then
+                        emoteStatus.Text = "Choose a preset or enter a numeric emote ID."
+                        return
+                    end
+                    selectEmote(id, true)
+                    showPresets(false)
+                end)
+                emoteStopBtn.Activated:Connect(function()
+                    stopEmote()
+                    emoteStatus.Text = "Emote stopped."
+                end)
+                autoEmoteToggle.Activated:Connect(function()
+                    if SETTINGS.emotePlaying then
+                        stopEmote()
+                        emoteStatus.Text = "Emote stopped."
+                    else
+                        playSelectedEmote()
+                    end
+                end)
+                screen.Destroying:Connect(clearEmoteTrack)
+
                 local spinToggleRow = mainPage.row(30, "Spin On Donation", "Spin the character when a donation arrives.", 74)
                 local spinToggle = Instance.new("TextButton")
                 spinToggle.Text = SETTINGS.spinSet and "ON" or "OFF"
@@ -2177,17 +2252,6 @@ function UI.create(dependencies)
                     notify("Disable Dono Effects", requested and "Donation effects disabled." or "Donation effects enabled.", 4)
                 end)
 
-                autoEmoteToggle.MouseButton1Click:Connect(function()
-                    SETTINGS.emotePlaying = not SETTINGS.emotePlaying
-                    autoEmoteToggle.Text = SETTINGS.emotePlaying and "ON" or "OFF"
-                    pcall(SaveSettings)
-                    if SETTINGS.emotePlaying and SETTINGS.emoteId and tostring(SETTINGS.emoteId) ~= "" then
-                        pcall(function() playEmote(SETTINGS.emoteId) end)
-                    else
-                        pcall(function() stopEmote() end)
-                    end
-                end)
-                -- Spin and periodic jump features removed from Overview
                 SpinFeature.setHelicopterEnabled(SETTINGS.helicopterEnabled)
 
                 -- Auto-play emote on UI/script execution if an emote is selected
