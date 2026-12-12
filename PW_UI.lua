@@ -503,13 +503,6 @@ function UI.create(dependencies)
                 end)
             end
 
-            local function styleFeatureLabel(label)
-                label.Font = UI_FONT
-                label.TextSize = 14
-                label.TextWrapped = true
-                label.TextColor3 = Color3.fromRGB(235, 240, 245)
-            end
-
             local function createSettingsPage(panel, title)
                 local function rounded(object, radius)
                     local corner = Instance.new("UICorner")
@@ -728,23 +721,6 @@ function UI.create(dependencies)
                 return {row = row, place = place, switch = switch, slider = slider}
             end
 
-            local function addFeatureHint(parent, text, x, y, width)
-                local hint = Instance.new("TextLabel")
-                hint.Name = "FeatureHint"
-                hint.Size = UDim2.new(0, width or 190, 0, 18)
-                hint.Position = UDim2.new(0, x, 0, y)
-                hint.BackgroundTransparency = 1
-                hint.Font = UI_FONT
-                hint.TextSize = 10
-                hint.TextColor3 = Color3.fromRGB(164, 172, 184)
-                hint.TextXAlignment = Enum.TextXAlignment.Left
-                hint.TextYAlignment = Enum.TextYAlignment.Center
-                hint.TextWrapped = true
-                hint.Text = text
-                hint.Parent = parent
-                return hint
-            end
-
             local ensureSpinPart = SpinFeature.ensureSpinPart
 
             local existing = playerGui:FindFirstChild("PlsWaitUI")
@@ -954,6 +930,8 @@ function UI.create(dependencies)
             local MAIN_W, MAIN_H = 620, 500
             local LEFT_W = 150
             local GAP = 12
+            local HEADER_HEIGHT = 50
+            local PANEL_TOP = HEADER_HEIGHT + 8
             local mainFrame = Instance.new("Frame")
             mainFrame.Name = "MainFrame"
             mainFrame.Size = UDim2.new(0, MAIN_W, 0, MAIN_H)
@@ -978,13 +956,16 @@ function UI.create(dependencies)
             -- Title bar (draggable on PC and mobile)
             local titleBar = Instance.new("Frame")
             titleBar.Name = "TitleBar"
-            titleBar.Size = UDim2.new(1, 0, 0, 36)
-            titleBar.Position = UDim2.new(0, 0, 0, 0)
+            titleBar.Size = UDim2.new(1, -16, 0, 40)
+            titleBar.Position = UDim2.fromOffset(8, 6)
             titleBar.BackgroundColor3 = WINTER_COLORS.titleTop
             titleBar.BackgroundTransparency = 0
             titleBar.Parent = mainFrame
             titleBar.Active = true
             titleBar.ZIndex = 50
+            local titleCorner = Instance.new("UICorner")
+            titleCorner.CornerRadius = UDim.new(0, 17)
+            titleCorner.Parent = titleBar
             local titleGradient = Instance.new("UIGradient")
             titleGradient.Color = ColorSequence.new{
                 ColorSequenceKeypoint.new(0, WINTER_COLORS.titleTop),
@@ -992,14 +973,31 @@ function UI.create(dependencies)
             }
             titleGradient.Rotation = 90
             titleGradient.Parent = titleBar
-            local titleStroke = Instance.new("UIStroke")
-            titleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            titleStroke.Color = WINTER_COLORS.edge
-            titleStroke.Thickness = 1
-            titleStroke.Parent = titleBar
+            -- Draw the lower edge as a continuous wave using native frames.
+            local waveWidth = MAIN_W - 16 - 32
+            local segments = 40
+            local function waveY(progress)
+                return 36 + math.sin(progress * math.pi * 4) * 4.5 * math.sin(progress * math.pi)
+            end
+            for i = 1, segments do
+                local x0, x1 = waveWidth * (i - 1) / segments, waveWidth * i / segments
+                local y0, y1 = waveY((i - 1) / segments), waveY(i / segments)
+                local line = Instance.new("Frame")
+                line.Name = "TitleWave"
+                line:SetAttribute("SettingsControlVisual", true)
+                line.AnchorPoint = Vector2.new(0.5, 0.5)
+                line.Position = UDim2.fromOffset(16 + (x0 + x1) / 2, (y0 + y1) / 2)
+                line.Size = UDim2.fromOffset(Vector2.new(x1 - x0, y1 - y0).Magnitude + 0.8, 2.5)
+                line.Rotation = math.deg(math.atan2(y1 - y0, x1 - x0))
+                line.BackgroundColor3 = WINTER_COLORS.ice
+                line.BackgroundTransparency = 0.36
+                line.BorderSizePixel = 0
+                line.ZIndex = 51
+                line.Parent = titleBar
+            end
             local titleLblTop = Instance.new("TextLabel")
-            titleLblTop.Size = UDim2.new(1, -56, 0, 36)
-            titleLblTop.Position = UDim2.new(0, 42, 0, 0)
+            titleLblTop.Size = UDim2.new(1, -240, 0, 34)
+            titleLblTop.Position = UDim2.fromOffset(46, 0)
             titleLblTop.BackgroundTransparency = 1
             titleLblTop.Text = "❄ PLS WAIT ❄ / 📧 p9sn"
             titleLblTop.Font = Enum.Font.GothamBlack
@@ -1011,7 +1009,7 @@ function UI.create(dependencies)
             local liveUsersLabel = Instance.new("TextLabel")
             liveUsersLabel.Name = "LiveUsersTracker"
             liveUsersLabel.Size = UDim2.new(0, 180, 0, 22)
-            liveUsersLabel.Position = UDim2.new(1, -226, 0, 7)
+            liveUsersLabel.Position = UDim2.new(1, -194, 0, 6)
             liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
             liveUsersLabel.BorderSizePixel = 0
             liveUsersLabel.Font = Enum.Font.GothamSemibold
@@ -1027,7 +1025,6 @@ function UI.create(dependencies)
             liveUsersStroke.Color = WINTER_COLORS.badgeEdge
             liveUsersStroke.Thickness = 1
             liveUsersStroke.Parent = liveUsersLabel
-            titleLblTop.Size = UDim2.new(1, -278, 0, 36)
 
             local trackerSessionId = HttpService:GenerateGUID(false)
             local trackerEndpoint = "https://pw-presence-tracker.pw-presence-tracker.workers.dev"
@@ -1086,22 +1083,36 @@ function UI.create(dependencies)
                 })
             end
 
-            -- Chevron folds the window down to its title bar, like the older UI.
-            local titleChevron = Instance.new("TextButton")
-            titleChevron.Name = "TitleChevron"
-            titleChevron.Size = UDim2.fromOffset(26, 26)
-            titleChevron.Position = UDim2.fromOffset(8, 5)
-            titleChevron.Text = "▾"
-            titleChevron.Rotation = 180
-            titleChevron.TextColor3 = WINTER_COLORS.text
-            titleChevron.TextSize = 21
-            titleChevron.ZIndex = 52
-            titleChevron.Parent = titleBar
-            styleButton(titleChevron)
-            titleChevron.TextSize = 21
-            titleChevron.BackgroundTransparency = 1
-            local chevronStroke = titleChevron:FindFirstChildOfClass("UIStroke")
-            if chevronStroke then chevronStroke.Transparency = 1 end
+            local tabHoverReset
+            local foldButton = Instance.new("TextButton")
+            foldButton.Name = "TitleFoldButton"
+            foldButton.Size = UDim2.fromOffset(32, 28)
+            foldButton.Position = UDim2.fromOffset(9, 3)
+            foldButton.Text = ""
+            foldButton.AutoButtonColor = false
+            foldButton.BackgroundTransparency = 1
+            foldButton.ZIndex = 52
+            foldButton.Parent = titleBar
+
+            local triangle = Instance.new("Frame")
+            triangle.Name = "DownTriangle"
+            triangle.AnchorPoint = Vector2.new(0.5, 0.5)
+            triangle.Position = UDim2.fromScale(0.5, 0.5)
+            triangle.Size = UDim2.fromOffset(16, 8)
+            triangle.BackgroundTransparency = 1
+            triangle.ZIndex = 54
+            triangle.Parent = foldButton
+            for i = 0, 7 do
+                local stripe = Instance.new("Frame")
+                stripe:SetAttribute("SettingsControlVisual", true)
+                stripe.AnchorPoint = Vector2.new(0.5, 0)
+                stripe.Position = UDim2.new(0.5, 0, 0, i)
+                stripe.Size = UDim2.fromOffset(16 - i * 2, 1)
+                stripe.BackgroundColor3 = WINTER_COLORS.text
+                stripe.BorderSizePixel = 0
+                stripe.ZIndex = 55
+                stripe.Parent = triangle
+            end
 
             -- Dragging logic (mouse + touch)
             do
@@ -1109,6 +1120,9 @@ function UI.create(dependencies)
                 local dragInput = nil
                 local dragStart = nil
                 local startPos = nil
+                local collapsed = false
+                local collapsing = false
+                local foldedContents = {}
                 local function update(input)
                     local delta = input.Position - dragStart
                     local newX = startPos.X.Offset + delta.X
@@ -1116,6 +1130,7 @@ function UI.create(dependencies)
                     mainFrame.Position = UDim2.new(startPos.X.Scale, newX, startPos.Y.Scale, newY)
                 end
                 titleBar.InputBegan:Connect(function(input)
+                    if collapsing then return end
                     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                         dragging = true
                         dragStart = input.Position
@@ -1136,28 +1151,27 @@ function UI.create(dependencies)
                     end
                 end)
                 screen.Destroying:Connect(function() dragConnection:Disconnect() end)
-                local collapsed = false
-                local collapsing = false
-                local foldedContents = {}
-                titleChevron.MouseButton1Click:Connect(function()
+                foldButton.Activated:Connect(function()
                     if collapsing then return end
                     collapsing = true
+                    dragging = false
                     collapsed = not collapsed
+                    if tabHoverReset then tabHoverReset() end
                     if not collapsed then
                         for child, wasVisible in pairs(foldedContents) do
                             if child.Parent then child.Visible = wasVisible end
                         end
                         table.clear(foldedContents)
                     end
-                    local height = collapsed and 36 or MAIN_H
+                    local height = collapsed and HEADER_HEIGHT or MAIN_H
                     local position = mainFrame.Position
                     local targetPosition = UDim2.new(position.X.Scale, position.X.Offset,
                         position.Y.Scale, position.Y.Offset + (height - mainFrame.Size.Y.Offset) * uiScale.Scale)
                     local fold = TweenService:Create(mainFrame,
                         TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut),
                         {Size = UDim2.fromOffset(MAIN_W, height), Position = targetPosition})
-                    TweenService:Create(titleChevron, TweenInfo.new(0.26),
-                        {Rotation = collapsed and 0 or 180}):Play()
+                    TweenService:Create(triangle, TweenInfo.new(0.26),
+                        {Rotation = collapsed and 180 or 0}):Play()
                     fold.Completed:Connect(function(playbackState)
                         if playbackState == Enum.PlaybackState.Completed and collapsed then
                             for _, child in ipairs(mainFrame:GetChildren()) do
@@ -1173,7 +1187,7 @@ function UI.create(dependencies)
                 end)
             end
             local mainCorner = Instance.new("UICorner")
-            mainCorner.CornerRadius = UDim.new(0,9)
+            mainCorner.CornerRadius = UDim.new(0,17)
             mainCorner.Parent = mainFrame
             local mainStroke = Instance.new("UIStroke")
             mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -1181,14 +1195,12 @@ function UI.create(dependencies)
             mainStroke.Thickness = 1
             mainStroke.Parent = mainFrame
 
-            -- Decorative squiggle layers removed per user request
-
             -- Left menu column
             local leftCol = Instance.new("Frame")
             leftCol.Name = "LeftCol"
-            leftCol.Size = UDim2.new(0, LEFT_W, 1, -60)
+            leftCol.Size = UDim2.new(0, LEFT_W, 1, -PANEL_TOP - 12)
             -- lower left column so the titlebar doesn't overlap the first button
-            leftCol.Position = UDim2.new(0, GAP, 0, 48)
+            leftCol.Position = UDim2.fromOffset(GAP, PANEL_TOP)
             leftCol.BackgroundColor3 = WINTER_COLORS.panel
             leftCol.BackgroundTransparency = 0
             leftCol.Parent = mainFrame
@@ -1226,11 +1238,21 @@ function UI.create(dependencies)
             local menu = { {key="Booth", text="Booth"}, {key="Main", text="Main"}, {key="Extra", text="Extra"}, {key="ServerHop", text="Server Hop"}, {key="Webhook", text="Webhook"}, {key="Chat", text="Chat"} }
             local tabButtons = {}
             local tabFrames = {}
+            local clearTabZoom = {}
+            tabHoverReset = function()
+                for _, reset in ipairs(clearTabZoom) do reset() end
+            end
             for i, item in ipairs(menu) do
+                local slot = Instance.new("Frame")
+                slot.BackgroundTransparency = 1
+                slot.Size = UDim2.new(1, -16, 0, 36)
+                slot.LayoutOrder = i
+                slot.Parent = leftCol
                 local btn = Instance.new("TextButton")
                 btn.Name = "TabButton"
-                btn.Size = UDim2.new(1, -16, 0, 36)
-                btn.LayoutOrder = i
+                btn.Size = UDim2.fromScale(1, 1)
+                btn.AnchorPoint = Vector2.new(0.5, 0.5)
+                btn.Position = UDim2.fromScale(0.5, 0.5)
                 btn.Text = ""
                 btn.Font = UI_FONT
                 btn.TextSize = 15
@@ -1257,17 +1279,31 @@ function UI.create(dependencies)
                 tabAccent.BorderSizePixel = 0
                 tabAccent.Visible = false
                 tabAccent.Parent = btn
-                btn.Parent = leftCol
+                btn.Parent = slot
                 styleButton(btn)
+                local hoverScale = Instance.new("UIScale")
+                hoverScale.Parent = btn
+                local hoverTween
+                local function zoom(target)
+                    if hoverTween then hoverTween:Cancel() end
+                    hoverTween = TweenService:Create(hoverScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad), {Scale = target})
+                    hoverTween:Play()
+                end
+                btn.MouseEnter:Connect(function() zoom(1.055) end)
+                btn.MouseLeave:Connect(function() zoom(1) end)
+                table.insert(clearTabZoom, function()
+                    if hoverTween then hoverTween:Cancel() end
+                    hoverScale.Scale = 1
+                end)
                 tabButtons[item.key] = btn
 
                 local frame = Instance.new("Frame")
                 frame.Name = item.key .. "TabPanel"
                 local rightX = LEFT_W + (GAP * 2)
                 local rightW = MAIN_W - rightX - GAP
-                frame.Size = UDim2.new(0, rightW, 1, -60)
+                frame.Size = UDim2.new(0, rightW, 1, -PANEL_TOP - 12)
                 -- right-side frames aligned below titlebar
-                frame.Position = UDim2.new(0, rightX, 0, 48)
+                frame.Position = UDim2.fromOffset(rightX, PANEL_TOP)
                 frame.BackgroundColor3 = WINTER_COLORS.panel
                 frame.BackgroundTransparency = 0
                 frame.Visible = (item.key == "Main")
@@ -1411,39 +1447,12 @@ function UI.create(dependencies)
 
             -- Booth tab
             do
-                local boothFrame = Instance.new("ScrollingFrame")
-                boothFrame.Name = "BoothScroll"
-                boothFrame.Size = UDim2.new(1, 0, 1, -12)
-                boothFrame.Position = UDim2.new(0, 0, 0, 6)
-                boothFrame.BackgroundTransparency = 1
-                boothFrame.ScrollBarThickness = 7
-                boothFrame.CanvasSize = UDim2.new(0, 0, 0, 530)
-                boothFrame.Parent = tabFrames.Booth
-                local title = Instance.new("TextLabel")
-                title.Size = UDim2.new(1, -20, 0, 28)
-                title.Position = UDim2.new(0, 10, 0, 10)
-                title.BackgroundTransparency = 1
-                title.Text = "Booth"
-                title.TextColor3 = Color3.new(1,1,1)
-                title.Font = Enum.Font.GothamBold
-                title.TextSize = 18
-                title.TextXAlignment = Enum.TextXAlignment.Left
-                title.Parent = boothFrame
-
-                local textLabel = Instance.new("TextLabel")
-                textLabel.Size = UDim2.new(0, 120, 0, 20)
-                textLabel.Position = UDim2.new(0, 10, 0, 50)
-                textLabel.Text = "Booth Text"
-                textLabel.BackgroundTransparency = 1
-                textLabel.TextColor3 = Color3.new(1,1,1)
-                textLabel.Font = Enum.Font.GothamMedium
-                textLabel.TextSize = 15
-                textLabel.TextXAlignment = Enum.TextXAlignment.Left
-                textLabel.Parent = boothFrame
+                local page = createSettingsPage(tabFrames.Booth, "Booth")
+                local textRow = page.row(10, "Booth Text", nil, nil, 166)
 
                 local boothTextBox = Instance.new("TextBox")
                 boothTextBox.Size = UDim2.new(1, -20, 0, 90)
-                boothTextBox.Position = UDim2.new(0, 10, 0, 74)
+                boothTextBox.Position = UDim2.fromOffset(10, 33)
                 boothTextBox.Text = tostring(SETTINGS.boothText or DEFAULT_BOOTH_TEXT)
                 boothTextBox.PlaceholderText = "Enter booth text here..."
                 boothTextBox.TextWrapped = true
@@ -1456,7 +1465,7 @@ function UI.create(dependencies)
                 boothTextBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
                 boothTextBox.TextColor3 = Color3.fromRGB(255,255,255)
                 local btbCorner = Instance.new("UICorner") btbCorner.Parent = boothTextBox
-                boothTextBox.Parent = boothFrame
+                boothTextBox.Parent = textRow
                 boothTextBox.Focused:Connect(function()
                     boothTextBox.TextSize = 20
                 end)
@@ -1464,31 +1473,26 @@ function UI.create(dependencies)
                     boothTextBox.TextSize = 18
                 end)
 
+                local updatesRow = page.row(20, "Text Update", "Refresh booth text when your raised total changes.", 74)
                 local textUpdateButton = Instance.new("TextButton")
-                textUpdateButton.Size = UDim2.new(0, 140, 0, 28)
-                textUpdateButton.Position = UDim2.new(0, 140, 0, 176)
-                textUpdateButton.Text = autoUpdateBoothText and "Text Update: ON" or "Text Update: OFF"
-                textUpdateButton.BackgroundColor3 = autoUpdateBoothText and Color3.fromRGB(44, 170, 88) or Color3.fromRGB(80, 80, 80)
-                textUpdateButton.TextColor3 = Color3.new(1, 1, 1)
-                textUpdateButton.Parent = boothFrame
-                styleButton(textUpdateButton)
+                textUpdateButton.Text = autoUpdateBoothText and "ON" or "OFF"
+                page.switch(textUpdateButton, updatesRow)
                 textUpdateButton.MouseButton1Click:Connect(function()
                     autoUpdateBoothText = not autoUpdateBoothText
                     SETTINGS.autoUpdateBoothText = autoUpdateBoothText
-                    textUpdateButton.Text = autoUpdateBoothText and "Text Update: ON" or "Text Update: OFF"
-                    textUpdateButton.BackgroundColor3 = autoUpdateBoothText and Color3.fromRGB(44, 170, 88) or Color3.fromRGB(80, 80, 80)
+                    textUpdateButton.Text = autoUpdateBoothText and "ON" or "OFF"
                     pcall(SaveSettings)
                 end)
 
                 local saveBtn = Instance.new("TextButton")
                 saveBtn.Size = UDim2.new(0, 120, 0, 28)
-                saveBtn.Position = UDim2.new(0, 10, 0, 176)
+                saveBtn.Position = UDim2.fromOffset(10, 128)
                 saveBtn.Text = "Save Text"
                 saveBtn.BackgroundColor3 = Color3.fromRGB(80,80,80)
                 saveBtn.TextColor3 = Color3.new(1,1,1)
                 saveBtn.Font = Enum.Font.Gotham
                 saveBtn.TextSize = 14
-                saveBtn.Parent = boothFrame
+                saveBtn.Parent = textRow
                 styleButton(saveBtn)
                 saveBtn.MouseButton1Click:Connect(function()
                     local text = tostring(boothTextBox.Text or "")
@@ -1502,17 +1506,7 @@ function UI.create(dependencies)
                     end
                 end)
 
-                local boothPositionLabel = Instance.new("TextLabel")
-                boothPositionLabel.Size = UDim2.new(0, 260, 0, 20)
-                boothPositionLabel.Position = UDim2.new(0, 10, 0, 286)
-                boothPositionLabel.BackgroundTransparency = 1
-                boothPositionLabel.Text = "Booth Position Preference"
-                boothPositionLabel.TextColor3 = Color3.new(1, 1, 1)
-                boothPositionLabel.Font = Enum.Font.GothamMedium
-                boothPositionLabel.TextSize = 15
-                boothPositionLabel.TextXAlignment = Enum.TextXAlignment.Left
-                boothPositionLabel.Parent = boothFrame
-
+                local positionRow = page.row(30, "Booth Position", "Choose where the character stands.", 158)
                 local boothPositionNames = {
                     front = "Front and Forward",
                     left = "Left",
@@ -1523,27 +1517,27 @@ function UI.create(dependencies)
                 SETTINGS.boothPositionPreference = boothPositionValue
 
                 local boothPositionButton = Instance.new("TextButton")
-                boothPositionButton.Size = UDim2.new(0, 220, 0, 28)
-                boothPositionButton.Position = UDim2.new(0, 10, 0, 310)
                 boothPositionButton.Text = boothPositionNames[boothPositionValue] .. "  ▼"
                 boothPositionButton.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
                 boothPositionButton.TextColor3 = Color3.new(1, 1, 1)
                 boothPositionButton.Font = Enum.Font.GothamMedium
                 boothPositionButton.TextSize = 14
                 boothPositionButton.ZIndex = 30
-                boothPositionButton.Parent = boothFrame
+                page.place(boothPositionButton, positionRow, 158)
+                boothPositionButton.Position = UDim2.new(1, -12, 0, 33)
                 local boothPositionCorner = Instance.new("UICorner")
                 boothPositionCorner.Parent = boothPositionButton
                 styleButton(boothPositionButton)
 
                 local boothPositionMenu = Instance.new("Frame")
-                boothPositionMenu.Size = UDim2.new(0, 220, 0, 90)
-                boothPositionMenu.Position = UDim2.new(0, 10, 0, 340)
+                boothPositionMenu.Size = UDim2.fromOffset(158, 90)
+                boothPositionMenu.AnchorPoint = Vector2.new(1, 0)
+                boothPositionMenu.Position = UDim2.new(1, -12, 0, 60)
                 boothPositionMenu.BackgroundColor3 = Color3.fromRGB(38, 38, 38)
                 boothPositionMenu.BorderSizePixel = 0
                 boothPositionMenu.Visible = false
                 boothPositionMenu.ZIndex = 31
-                boothPositionMenu.Parent = boothFrame
+                boothPositionMenu.Parent = positionRow
                 local boothMenuCorner = Instance.new("UICorner")
                 boothMenuCorner.Parent = boothPositionMenu
 
@@ -1566,6 +1560,7 @@ function UI.create(dependencies)
                         SETTINGS.boothPositionPreference = optionValue
                         boothPositionButton.Text = boothPositionNames[optionValue] .. "  ▼"
                         boothPositionMenu.Visible = false
+                        positionRow.Size = UDim2.new(1, 0, 0, 66)
                         pcall(SaveSettings)
                         notify("Booth Position", "Preference set to " .. boothPositionNames[optionValue] .. ".", 3)
                     end)
@@ -1573,22 +1568,14 @@ function UI.create(dependencies)
 
                 boothPositionButton.MouseButton1Click:Connect(function()
                     boothPositionMenu.Visible = not boothPositionMenu.Visible
+                    positionRow.Size = UDim2.new(1, 0, 0, boothPositionMenu.Visible and 160 or 66)
                     boothPositionButton.Text = boothPositionNames[boothPositionValue] .. (boothPositionMenu.Visible and "  ▲" or "  ▼")
                 end)
-                local goalBarLabel = Instance.new("TextLabel")
-                goalBarLabel.Size = UDim2.new(1, -20, 0, 20)
-                goalBarLabel.Position = UDim2.new(0, 10, 0, 218)
-                goalBarLabel.BackgroundTransparency = 1
-                goalBarLabel.TextColor3 = Color3.new(1, 1, 1)
-                goalBarLabel.Font = Enum.Font.GothamBold
-                goalBarLabel.TextSize = 15
-                goalBarLabel.TextXAlignment = Enum.TextXAlignment.Left
-                goalBarLabel.Text = SETTINGS.goalBarEnabled and "Raised Goal Bar" or "Raised Goal Bar (independent)"
-                goalBarLabel.Parent = boothFrame
+                local goalRow, _, goalBarLabel = page.row(40, "Raised Goal Bar", "Set a target for the progress bar.", 74, 110)
 
                 local goalBarTargetBox = Instance.new("TextBox")
                 goalBarTargetBox.Size = UDim2.new(0, 120, 0, 26)
-                goalBarTargetBox.Position = UDim2.new(0, 10, 0, 244)
+                goalBarTargetBox.Position = UDim2.fromOffset(12, 67)
                 goalBarTargetBox.Text = tostring(SETTINGS.goalBarTarget or 40000)
                 goalBarTargetBox.PlaceholderText = "e.g. 40000"
                 goalBarTargetBox.ClearTextOnFocus = false
@@ -1596,37 +1583,25 @@ function UI.create(dependencies)
                 goalBarTargetBox.TextSize = 16
                 goalBarTargetBox.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
                 goalBarTargetBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-                goalBarTargetBox.Parent = boothFrame
+                goalBarTargetBox.Parent = goalRow
                 local goalBarBoxCorner = Instance.new("UICorner")
                 goalBarBoxCorner.Parent = goalBarTargetBox
 
                 local setGoalBarButton = Instance.new("TextButton")
                 setGoalBarButton.Size = UDim2.new(0, 130, 0, 26)
-                setGoalBarButton.Position = UDim2.new(0, 140, 0, 244)
+                setGoalBarButton.Position = UDim2.fromOffset(140, 67)
                 setGoalBarButton.Text = "Set Bar Goal"
                 setGoalBarButton.BackgroundColor3 = Color3.fromRGB(50, 95, 145)
                 setGoalBarButton.TextColor3 = Color3.new(1, 1, 1)
-                setGoalBarButton.Parent = boothFrame
+                setGoalBarButton.Parent = goalRow
                 styleButton(setGoalBarButton)
 
                 local goalBarToggle = Instance.new("TextButton")
-                goalBarToggle.Size = UDim2.new(0, 90, 0, 26)
-                goalBarToggle.Position = UDim2.new(0, 280, 0, 244)
                 goalBarToggle.Text = SETTINGS.goalBarEnabled and "ON" or "OFF"
-                goalBarToggle.BackgroundColor3 = SETTINGS.goalBarEnabled and Color3.fromRGB(46, 128, 76) or Color3.fromRGB(70, 70, 70)
-                goalBarToggle.TextColor3 = Color3.new(1, 1, 1)
-                goalBarToggle.Parent = boothFrame
-                styleButton(goalBarToggle)
+                page.switch(goalBarToggle, goalRow)
+                goalBarToggle.Position = UDim2.new(1, -12, 0, 33)
 
-                local goalColorLabel = Instance.new("TextLabel")
-                goalColorLabel.Size = UDim2.new(0, 180, 0, 22)
-                goalColorLabel.Position = UDim2.new(0, 10, 0, 446)
-                goalColorLabel.BackgroundTransparency = 1
-                goalColorLabel.Text = "Goal Bar Colors"
-                goalColorLabel.TextXAlignment = Enum.TextXAlignment.Left
-                goalColorLabel.Font = UI_FONT
-                goalColorLabel.TextSize = 18
-                goalColorLabel.Parent = boothFrame
+                local colorRow = page.row(50, "Goal Bar Colors", nil, nil, 80)
 
                 local goalColorButtons = {}
                 local function refreshGoalColorSelection()
@@ -1645,7 +1620,7 @@ function UI.create(dependencies)
                     local button = Instance.new("TextButton")
                     button.Name = "GoalColorOption"
                     button.Size = UDim2.new(0, 64, 0, 30)
-                    button.Position = UDim2.new(0, 10 + (index - 1) * 72, 0, 475)
+                    button.Position = UDim2.new(0, 12 + (index - 1) * 71, 0, 35)
                     button.Text = color.label
                     button.Font = UI_FONT
                     button.TextSize = 15
@@ -1654,7 +1629,7 @@ function UI.create(dependencies)
                     button.AutoButtonColor = false
                     button:SetAttribute("GoalBarColor", colorName)
                     button:SetAttribute("GoalColorSelected", SETTINGS.goalBarColor == colorName)
-                    button.Parent = boothFrame
+                    button.Parent = colorRow
                     local corner = Instance.new("UICorner")
                     corner.CornerRadius = UDim.new(0, 7)
                     corner.Parent = button
@@ -1730,7 +1705,6 @@ function UI.create(dependencies)
                 goalBarToggle.MouseButton1Click:Connect(function()
                     SETTINGS.goalBarEnabled = not SETTINGS.goalBarEnabled
                     goalBarToggle.Text = SETTINGS.goalBarEnabled and "ON" or "OFF"
-                    goalBarToggle.BackgroundColor3 = SETTINGS.goalBarEnabled and Color3.fromRGB(46, 128, 76) or Color3.fromRGB(70, 70, 70)
                     lastGoalRaised = nil
                     pcall(SaveSettings)
                     local raisedValue = getLocalRaisedValue()
@@ -1753,80 +1727,24 @@ function UI.create(dependencies)
 
             -- Main tab
             do
-                local rootFrame = tabFrames.Main
-                -- Add a scrollable content area so Overview can fit many controls
-                local content = Instance.new("ScrollingFrame")
-                content.Name = "OverviewScroll"
-                content.Size = UDim2.new(1, -12, 1, -12)
-                content.Position = UDim2.new(0, 6, 0, 6)
-                content.BackgroundTransparency = 1
-                content.ScrollBarThickness = 8
-                content.CanvasSize = UDim2.new(0,0,0,390)
-                content.Parent = rootFrame
-                local frame = content
-                local extraContent = Instance.new("ScrollingFrame")
-                extraContent.Name = "ExtraScroll"
-                extraContent.Size = UDim2.new(1, -12, 1, -12)
-                extraContent.Position = UDim2.new(0, 6, 0, 6)
-                extraContent.BackgroundTransparency = 1
-                extraContent.ScrollBarThickness = 8
-                extraContent.CanvasSize = UDim2.new(0, 0, 0, 380)
-                extraContent.Parent = tabFrames.Extra
+                local mainPage = createSettingsPage(tabFrames.Main, "Main")
+                local extraPage = createSettingsPage(tabFrames.Extra, "Extra")
 
-                local extraTitle = Instance.new("TextLabel")
-                extraTitle.Size = UDim2.new(0, 220, 0, 28)
-                extraTitle.Position = UDim2.new(0, 10, 0, 8)
-                extraTitle.BackgroundTransparency = 1
-                extraTitle.Text = "Extra Features"
-                extraTitle.Font = Enum.Font.BuilderSansBold
-                extraTitle.TextSize = 18
-                extraTitle.TextColor3 = Color3.fromRGB(240, 240, 240)
-                extraTitle.TextXAlignment = Enum.TextXAlignment.Left
-                extraTitle.Parent = extraContent
-                -- Claim button removed (auto-claim runs on load/teleport)
-
-                local afkLabel = Instance.new("TextLabel")
-                afkLabel.Size = UDim2.new(0,120,0,20)
-                afkLabel.Position = UDim2.new(0,10,0,10)
-                afkLabel.Text = "Anti-AFK"
-                afkLabel.TextColor3 = Color3.new(1,1,1)
-                afkLabel.BackgroundTransparency = 1
-                afkLabel.Parent = frame
-                styleFeatureLabel(afkLabel)
-
+                local afkToggleRow = mainPage.row(10, "Anti-AFK", "Keeps PW active while you are idle.", 74)
                 local afkToggle = Instance.new("TextButton")
-                afkToggle.Size = UDim2.new(0,60,0,24)
-                afkToggle.Position = UDim2.new(0,140,0,10)
                 afkToggle.Text = SETTINGS.antiAfk and "ON" or "OFF"
-                afkToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                afkToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                local afkCorner = Instance.new("UICorner") afkCorner.Parent = afkToggle
-                afkToggle.Parent = frame
+                mainPage.switch(afkToggle, afkToggleRow)
                 afkToggle.MouseButton1Click:Connect(function()
                     SETTINGS.antiAfk = not SETTINGS.antiAfk
                     afkToggle.Text = SETTINGS.antiAfk and "ON" or "OFF"
                     pcall(SaveSettings)
                     if SETTINGS.antiAfk then pcall(enableAntiAfk) else pcall(disableAntiAfk) end
                 end)
-                styleButton(afkToggle)
 
-                local touchLabel = Instance.new("TextLabel")
-                touchLabel.Size = UDim2.new(0,120,0,20)
-                touchLabel.Position = UDim2.new(0,10,0,42)
-                touchLabel.Text = "Touch Prevent AFK"
-                touchLabel.BackgroundTransparency = 1
-                touchLabel.TextColor3 = Color3.new(1,1,1)
-                touchLabel.Parent = frame
-                styleFeatureLabel(touchLabel)
-
+                local touchToggleRow = mainPage.row(20, "Touch Prevent AFK", "Uses periodic touch activity.", 74)
                 local touchToggle = Instance.new("TextButton")
-                touchToggle.Size = UDim2.new(0,60,0,24)
-                touchToggle.Position = UDim2.new(0,140,0,42)
                 touchToggle.Text = SETTINGS.touchPreventAFK and "ON" or "OFF"
-                touchToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                touchToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                local ttCorner = Instance.new("UICorner") ttCorner.Parent = touchToggle
-                touchToggle.Parent = frame
+                mainPage.switch(touchToggle, touchToggleRow)
                 touchToggle.MouseButton1Click:Connect(function()
                     SETTINGS.touchPreventAFK = not SETTINGS.touchPreventAFK
                     touchToggle.Text = SETTINGS.touchPreventAFK and "ON" or "OFF"
@@ -1846,28 +1764,11 @@ function UI.create(dependencies)
                         end)
                     end
                 end)
-                styleButton(touchToggle)
 
-                local helicopterLabel = Instance.new("TextLabel")
-                helicopterLabel.Size = UDim2.new(0, 120, 0, 20)
-                helicopterLabel.Position = UDim2.new(0, 10, 0, 78)
-                helicopterLabel.Text = "Helicopter"
-                helicopterLabel.BackgroundTransparency = 1
-                helicopterLabel.TextColor3 = Color3.new(1, 1, 1)
-                helicopterLabel.Parent = frame
-                styleFeatureLabel(helicopterLabel)
-
+                local helicopterToggleRow = mainPage.row(50, "Helicopter", "Fly around the plaza after a donation.", 74)
                 local helicopterToggle = Instance.new("TextButton")
-                helicopterToggle.Size = UDim2.new(0, 60, 0, 24)
-                helicopterToggle.Position = UDim2.new(0, 140, 0, 78)
                 helicopterToggle.Text = SETTINGS.helicopterEnabled and "ON" or "OFF"
-                helicopterToggle.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-                helicopterToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
-                helicopterToggle.Parent = frame
-                local helicopterCorner = Instance.new("UICorner")
-                helicopterCorner.Parent = helicopterToggle
-                styleButton(helicopterToggle)
-
+                mainPage.switch(helicopterToggle, helicopterToggleRow)
                 helicopterToggle.MouseButton1Click:Connect(function()
                     SETTINGS.helicopterEnabled = not SETTINGS.helicopterEnabled
                     helicopterToggle.Text = SETTINGS.helicopterEnabled and "ON" or "OFF"
@@ -1880,26 +1781,13 @@ function UI.create(dependencies)
                     end
                 end)
 
-                local lapLabel = Instance.new("TextLabel")
-                lapLabel.Size = UDim2.new(0, 110, 0, 20)
-                lapLabel.Position = UDim2.new(0, 205, 0, 78)
-                lapLabel.Text = "1R$ = +1 lap"
-                lapLabel.BackgroundTransparency = 1
-                lapLabel.TextColor3 = Color3.new(1, 1, 1)
-                lapLabel.Parent = frame
-                styleFeatureLabel(lapLabel)
-
+                local lapToggleRow = mainPage.row(60, "1R$ = +1 Lap", "Run one lap for each Robux donated.", 74)
                 local lapToggle = Instance.new("TextButton")
-                lapToggle.Size = UDim2.new(0, 60, 0, 24)
-                lapToggle.Position = UDim2.new(0, 315, 0, 78)
                 lapToggle.Text = SETTINGS.robuxLap and "ON" or "OFF"
-                lapToggle.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-                lapToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
-                lapToggle.Parent = frame
+                mainPage.switch(lapToggle, lapToggleRow)
                 lapToggle.MouseButton1Click:Connect(function()
                     SETTINGS.robuxLap = not SETTINGS.robuxLap
                     lapToggle.Text = SETTINGS.robuxLap and "ON" or "OFF"
-                    lapToggle.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
                     if SETTINGS.robuxLap or SETTINGS.webhookToggle or SETTINGS.spinSet or SETTINGS.helicopterEnabled or SETTINGS.jumpOnDonation then
                         startDonationMonitor()
                     else
@@ -1907,29 +1795,18 @@ function UI.create(dependencies)
                     end
                     pcall(SaveSettings)
                 end)
-                styleButton(lapToggle)
 
                 -- Emote selector / play (Main)
-                local emoteLabel = Instance.new("TextLabel")
-                emoteLabel.Size = UDim2.new(0,120,0,20)
-                emoteLabel.Position = UDim2.new(0,10,0,112)
-                emoteLabel.Text = "Emote (asset id)"
-                emoteLabel.TextColor3 = Color3.new(1,1,1)
-                emoteLabel.BackgroundTransparency = 1
-                emoteLabel.Parent = frame
-                styleFeatureLabel(emoteLabel)
-
+                local emoteRow = mainPage.row(80, "Emote", nil, nil, 78)
                 local emoteBox = Instance.new("TextBox")
-                emoteBox.Size = UDim2.new(0,160,0,24)
-                emoteBox.Position = UDim2.new(0,140,0,112)
+                emoteBox.Size = UDim2.new(1, -166, 0, 32)
+                emoteBox.Position = UDim2.fromOffset(12, 33)
                 emoteBox.Text = tostring(SETTINGS.emoteId or "")
-                emoteBox.PlaceholderText = "9527883498"
-                emoteBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
-                emoteBox.TextColor3 = Color3.fromRGB(255,255,255)
-                emoteBox.Font = Enum.Font.GothamMedium
+                emoteBox.PlaceholderText = "Emote asset ID"
                 emoteBox.TextSize = 16
-                local ebCorner = Instance.new("UICorner") ebCorner.Parent = emoteBox
-                emoteBox.Parent = frame
+                emoteBox.ClearTextOnFocus = false
+                emoteBox.Parent = emoteRow
+                styleButton(emoteBox)
                 emoteBox.FocusLost:Connect(function()
                     SETTINGS.emoteId = tostring(emoteBox.Text or "")
                     pcall(SaveSettings)
@@ -1938,44 +1815,30 @@ function UI.create(dependencies)
                     end
                 end)
 
-                local emotePresetBtn = Instance.new("TextButton")
-                emotePresetBtn.Size = UDim2.new(0,70,0,24)
-                emotePresetBtn.Position = UDim2.new(0,306,0,112)
-                emotePresetBtn.Text = "Presets"
-                emotePresetBtn.BackgroundColor3 = Color3.fromRGB(40,40,40)
-                emotePresetBtn.TextColor3 = Color3.fromRGB(255,255,255)
-                emotePresetBtn.Parent = frame
-                styleButton(emotePresetBtn)
-
-                local emotePlayBtn = Instance.new("TextButton")
-                emotePlayBtn.Size = UDim2.new(0,80,0,24)
-                emotePlayBtn.Position = UDim2.new(0,140,0,150)
-                emotePlayBtn.Text = "Play"
-                emotePlayBtn.BackgroundColor3 = Color3.fromRGB(80,80,80)
-                emotePlayBtn.TextColor3 = Color3.fromRGB(255,255,255)
-                emotePlayBtn.Parent = frame
-                styleButton(emotePlayBtn)
-
-                local emoteStopBtn = Instance.new("TextButton")
-                emoteStopBtn.Size = UDim2.new(0,80,0,24)
-                emoteStopBtn.Position = UDim2.new(0,228,0,150)
-                emoteStopBtn.Text = "Stop"
-                emoteStopBtn.BackgroundColor3 = Color3.fromRGB(100,40,40)
-                emoteStopBtn.TextColor3 = Color3.fromRGB(255,255,255)
-                emoteStopBtn.Parent = frame
-                styleButton(emoteStopBtn)
+                local function addEmoteButton(text, right, y, width)
+                    local button = Instance.new("TextButton")
+                    button.Text = text
+                    button.Size = UDim2.fromOffset(width, 29)
+                    button.AnchorPoint = Vector2.new(1, 0)
+                    button.Position = UDim2.new(1, -right, 0, y)
+                    button.Parent = emoteRow
+                    styleButton(button)
+                    return button
+                end
+                local emotePresetBtn = addEmoteButton("Presets", 12, 4, 76)
+                local emotePlayBtn = addEmoteButton("Play", 84, 34, 64)
+                local emoteStopBtn = addEmoteButton("Stop", 12, 34, 64)
 
                 local presetFrame = Instance.new("ScrollingFrame")
-                presetFrame.Position = UDim2.new(0,140,0,180)
-                presetFrame.Size = UDim2.new(0,160,0,110)
-                presetFrame.BackgroundTransparency = 0.15
+                presetFrame.Position = UDim2.fromOffset(12, 75)
+                presetFrame.Size = UDim2.new(1, -24, 0, 112)
+                presetFrame.BackgroundTransparency = 1
+                presetFrame.BorderSizePixel = 0
                 presetFrame.Visible = false
-                presetFrame.ZIndex = 3
-                presetFrame.CanvasSize = UDim2.new(0,0,0,0)
-                presetFrame.ScrollBarThickness = 6
-                presetFrame.ClipsDescendants = true
-                presetFrame.Parent = frame
-                local pfCorner = Instance.new("UICorner") pfCorner.Parent = presetFrame
+                presetFrame.ScrollBarThickness = 4
+                presetFrame.ScrollingDirection = Enum.ScrollingDirection.Y
+                presetFrame.Parent = emoteRow
+
 
                 local presetEmotes = {
                     { name = "Annyeong", id = "9527883498" },
@@ -1990,9 +1853,11 @@ function UI.create(dependencies)
                 presetFrame.CanvasSize = UDim2.new(0,0,0,28 * #presetEmotes)
                 local function closePreset()
                     presetFrame.Visible = false
+                    emoteRow.Size = UDim2.new(1, 0, 0, 78)
                 end
                 emotePresetBtn.MouseButton1Click:Connect(function()
                     presetFrame.Visible = not presetFrame.Visible
+                    emoteRow.Size = UDim2.new(1, 0, 0, presetFrame.Visible and 198 or 78)
                 end)
 
                 for i, p in ipairs(presetEmotes) do
@@ -2076,67 +1941,19 @@ function UI.create(dependencies)
                 end)
 
                 -- Auto-play emote toggle
-                local autoEmoteLabel = Instance.new("TextLabel")
-                autoEmoteLabel.Size = UDim2.new(0,120,0,20)
-                autoEmoteLabel.Position = UDim2.new(0,10,0,220)
-                autoEmoteLabel.Text = "Auto-Play Emote"
-                autoEmoteLabel.BackgroundTransparency = 1
-                autoEmoteLabel.TextColor3 = Color3.new(1,1,1)
-                autoEmoteLabel.Parent = frame
-                styleFeatureLabel(autoEmoteLabel)
-
+                local autoEmoteToggleRow = mainPage.row(90, "Auto-Play Emote", "Replay the emote you selected.", 74)
                 local autoEmoteToggle = Instance.new("TextButton")
-                autoEmoteToggle.Size = UDim2.new(0,60,0,24)
-                autoEmoteToggle.Position = UDim2.new(0,140,0,220)
                 autoEmoteToggle.Text = SETTINGS.emotePlaying and "ON" or "OFF"
-                autoEmoteToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                autoEmoteToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                autoEmoteToggle.Parent = frame
-                local aec = Instance.new("UICorner") aec.Parent = autoEmoteToggle
-                styleButton(autoEmoteToggle)
-
-                local spinLabel = Instance.new("TextLabel")
-                spinLabel.Size = UDim2.new(0,120,0,20)
-                spinLabel.Position = UDim2.new(0,10,0,252)
-                spinLabel.Text = "Spin On Donation"
-                spinLabel.BackgroundTransparency = 1
-                spinLabel.TextColor3 = Color3.new(1,1,1)
-                spinLabel.Parent = frame
-                styleFeatureLabel(spinLabel)
-
+                mainPage.switch(autoEmoteToggle, autoEmoteToggleRow)
+                local spinToggleRow = mainPage.row(30, "Spin On Donation", "Spin the character when a donation arrives.", 74)
                 local spinToggle = Instance.new("TextButton")
-                spinToggle.Size = UDim2.new(0,60,0,24)
-                spinToggle.Position = UDim2.new(0,140,0,252)
                 spinToggle.Text = SETTINGS.spinSet and "ON" or "OFF"
-                spinToggle.BackgroundColor3 = Color3.fromRGB(70,70,70)
-                spinToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                spinToggle.Parent = frame
-                local stCorner = Instance.new("UICorner") stCorner.Parent = spinToggle
-                styleButton(spinToggle)
-
-                local speedLabel = Instance.new("TextLabel")
-                speedLabel.Size = UDim2.new(0,160,0,20)
-                speedLabel.Position = UDim2.new(0,10,0,282)
-                speedLabel.Text = "Spin Speed Mult."
-                speedLabel.BackgroundTransparency = 1
-                speedLabel.TextColor3 = Color3.new(1,1,1)
-                speedLabel.Parent = frame
-                styleFeatureLabel(speedLabel)
-
+                mainPage.switch(spinToggle, spinToggleRow)
+                local speedRow = mainPage.row(40, "Spin Speed Mult.", "Adjust how much donations increase spin speed.", 104)
                 local speedBox = Instance.new("TextBox")
-                speedBox.Size = UDim2.new(0,80,0,20)
-                speedBox.Position = UDim2.new(0,140,0,282)
                 speedBox.Text = tostring(SETTINGS.spinSpeedMultiplier or 1)
                 speedBox.ClearTextOnFocus = false
-                speedBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
-                speedBox.TextColor3 = Color3.fromRGB(255,255,255)
-                speedBox.Font = Enum.Font.GothamMedium
-                speedBox.TextSize = 16
-                speedBox.TextXAlignment = Enum.TextXAlignment.Left
-                speedBox.Parent = frame
-
-                local sCorner = Instance.new("UICorner") sCorner.Parent = speedBox
-                styleButton(speedBox)
+                mainPage.place(speedBox, speedRow, 104)
 
                 spinToggle.MouseButton1Click:Connect(function()
                     SETTINGS.spinSet = not SETTINGS.spinSet
@@ -2196,27 +2013,10 @@ function UI.create(dependencies)
                     end
                 end)
 
-                local jumpLabel = Instance.new("TextLabel")
-                jumpLabel.Size = UDim2.new(0, 125, 0, 30)
-                jumpLabel.Position = UDim2.new(0, 10, 0, 314)
-                jumpLabel.Text = "Jump On Donation"
-                jumpLabel.BackgroundTransparency = 1
-                jumpLabel.Parent = frame
-                styleFeatureLabel(jumpLabel)
-                jumpLabel.TextSize = 15
-                jumpLabel.TextXAlignment = Enum.TextXAlignment.Left
-
+                local jumpToggleRow = mainPage.row(70, "Jump On Donation", "1R$ = 1 jump. Each jump adds +1 Jump Power.", 74)
                 local jumpToggle = Instance.new("TextButton")
-                jumpToggle.Size = UDim2.new(0, 60, 0, 24)
-                jumpToggle.Position = UDim2.new(0, 140, 0, 317)
                 jumpToggle.Text = SETTINGS.jumpOnDonation and "ON" or "OFF"
-                jumpToggle.Parent = frame
-                local jumpCorner = Instance.new("UICorner")
-                jumpCorner.Parent = jumpToggle
-                styleButton(jumpToggle)
-                local jumpHint = addFeatureHint(frame, "1R$ = 1 jump; each jump adds +1 Jump Power.", 10, 351, 355)
-                jumpHint.TextSize = 12
-
+                mainPage.switch(jumpToggle, jumpToggleRow)
                 jumpToggle.MouseButton1Click:Connect(function()
                     SETTINGS.jumpOnDonation = not SETTINGS.jumpOnDonation
                     jumpToggle.Text = SETTINGS.jumpOnDonation and "ON" or "OFF"
@@ -2232,29 +2032,12 @@ function UI.create(dependencies)
                     pcall(SaveSettings)
                 end)
 
-                local fpsLimitLabel = Instance.new("TextLabel")
-                fpsLimitLabel.Size = UDim2.new(0, 120, 0, 20)
-                fpsLimitLabel.Position = UDim2.new(0, 10, 0, 48)
-                fpsLimitLabel.Text = "FPS Limit"
-                fpsLimitLabel.BackgroundTransparency = 1
-                fpsLimitLabel.TextColor3 = Color3.new(1, 1, 1)
-                fpsLimitLabel.Parent = extraContent
-                styleFeatureLabel(fpsLimitLabel)
-
+                local fpsRow = extraPage.row(10, "FPS Limit", "Set a frame cap if your client supports it.", 104)
                 local fpsLimitBox = Instance.new("TextBox")
-                fpsLimitBox.Size = UDim2.new(0, 100, 0, 24)
-                fpsLimitBox.Position = UDim2.new(0, 140, 0, 48)
                 fpsLimitBox.Text = SETTINGS.fpsLimit and tostring(SETTINGS.fpsLimit) or ""
                 fpsLimitBox.PlaceholderText = "5–1000"
                 fpsLimitBox.ClearTextOnFocus = false
-                fpsLimitBox.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-                fpsLimitBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-                fpsLimitBox.Font = Enum.Font.GothamMedium
-                fpsLimitBox.TextSize = 16
-                fpsLimitBox.TextXAlignment = Enum.TextXAlignment.Left
-                fpsLimitBox.Parent = extraContent
-                local fpsCorner = Instance.new("UICorner")
-                fpsCorner.Parent = fpsLimitBox
+                extraPage.place(fpsLimitBox, fpsRow, 104)
                 fpsLimitBox.FocusLost:Connect(function()
                     local value = normalizeFpsLimit(fpsLimitBox.Text)
                     if not value then
@@ -2275,24 +2058,10 @@ function UI.create(dependencies)
                     end
                 end)
 
-                local anonymousLabel = Instance.new("TextLabel")
-                anonymousLabel.Size = UDim2.new(0, 120, 0, 24)
-                anonymousLabel.Position = UDim2.new(0, 10, 0, 107)
-                anonymousLabel.Text = "Anonymous Mode"
-                anonymousLabel.BackgroundTransparency = 1
-                anonymousLabel.TextColor3 = Color3.new(1, 1, 1)
-                anonymousLabel.Parent = extraContent
-                styleFeatureLabel(anonymousLabel)
-
+                local anonymousToggleRow = extraPage.row(20, "Anonymous Mode", "Use the game’s setting to hide your identity.", 74)
                 local anonymousToggle = Instance.new("TextButton")
-                anonymousToggle.Size = UDim2.new(0, 60, 0, 24)
-                anonymousToggle.Position = UDim2.new(0, 140, 0, 105)
                 anonymousToggle.Text = SETTINGS.anonymousMode and "ON" or "OFF"
-                anonymousToggle.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-                anonymousToggle.TextColor3 = Color3.new(1, 1, 1)
-                anonymousToggle.Parent = extraContent
-                styleButton(anonymousToggle)
-                addFeatureHint(extraContent, "Hides your live identity using the game's supported toggle.", 10, 132, 330)
+                extraPage.switch(anonymousToggle, anonymousToggleRow)
                 anonymousToggle.MouseButton1Click:Connect(function()
                     local requested = not SETTINGS.anonymousMode
                     local applied, applyError = setAnonymousModeEnabled(requested)
@@ -2306,24 +2075,10 @@ function UI.create(dependencies)
                     notify("Anonymous Mode", requested and "Enable request sent." or "Disable request sent.", 4)
                 end)
 
-                local donationEmoteLabel = Instance.new("TextLabel")
-                donationEmoteLabel.Size = UDim2.new(0, 125, 0, 24)
-                donationEmoteLabel.Position = UDim2.new(0, 10, 0, 164)
-                donationEmoteLabel.Text = "Donation Chat Emote"
-                donationEmoteLabel.BackgroundTransparency = 1
-                donationEmoteLabel.TextColor3 = Color3.new(1, 1, 1)
-                donationEmoteLabel.Parent = extraContent
-                styleFeatureLabel(donationEmoteLabel)
-
+                local donationEmoteToggleRow = extraPage.row(30, "Donation Chat Emote", "Send a random wave, cheer, or laugh on donation.", 74)
                 local donationEmoteToggle = Instance.new("TextButton")
-                donationEmoteToggle.Size = UDim2.new(0, 60, 0, 24)
-                donationEmoteToggle.Position = UDim2.new(0, 140, 0, 162)
                 donationEmoteToggle.Text = SETTINGS.donationEmoteEnabled and "ON" or "OFF"
-                donationEmoteToggle.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-                donationEmoteToggle.TextColor3 = Color3.new(1, 1, 1)
-                donationEmoteToggle.Parent = extraContent
-                styleButton(donationEmoteToggle)
-                addFeatureHint(extraContent, "Randomly sends /e wave, /e cheer, or /e laugh.", 10, 189, 330)
+                extraPage.switch(donationEmoteToggle, donationEmoteToggleRow)
                 donationEmoteToggle.MouseButton1Click:Connect(function()
                     SETTINGS.donationEmoteEnabled = not SETTINGS.donationEmoteEnabled
                     donationEmoteToggle.Text = SETTINGS.donationEmoteEnabled and "ON" or "OFF"
@@ -2345,23 +2100,22 @@ function UI.create(dependencies)
                     return nil, nil
                 end
 
+                local rewardRow, rewardTitle, rewardHint = extraPage.row(40, "Auto Claim Daily Rewards",
+                    "Claim when available, then wait for the daily reset.", 74)
                 local autoClaimDailyRewardsButton = Instance.new("TextButton")
-                autoClaimDailyRewardsButton.Size = UDim2.new(0, 330, 0, 30)
-                autoClaimDailyRewardsButton.Position = UDim2.new(0, 10, 0, 230)
-                autoClaimDailyRewardsButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-                autoClaimDailyRewardsButton.Parent = extraContent
-                local rewardHint = addFeatureHint(extraContent, "Claims when available and waits for the next daily reset.", 10, 264, 330)
+                autoClaimDailyRewardsButton.Text = SETTINGS.autoClaimDailyRewards and "ON" or "OFF"
+                extraPage.switch(autoClaimDailyRewardsButton, rewardRow)
                 local function refreshAutoClaimDailyRewardsButton()
                     local enabled = SETTINGS.autoClaimDailyRewards == true
                     local adventRemote = getAdventClaimTarget()
                     local featureName = adventRemote and "Auto Claim Advent Rewards" or "Auto Claim Daily Rewards"
-                    autoClaimDailyRewardsButton.Text = featureName .. (enabled and ": ON" or ": OFF")
+                    rewardTitle.Text = featureName
+                    autoClaimDailyRewardsButton.Text = enabled and "ON" or "OFF"
                     rewardHint.Text = adventRemote
                         and "Claims today's Advent door when available."
                         or "Claims when available and waits for the next daily reset."
                 end
                 refreshAutoClaimDailyRewardsButton()
-                styleButton(autoClaimDailyRewardsButton)
                 autoClaimDailyRewardsButton.MouseButton1Click:Connect(function()
                     SETTINGS.autoClaimDailyRewards = not (SETTINGS.autoClaimDailyRewards == true)
                     refreshAutoClaimDailyRewardsButton()
@@ -2371,7 +2125,7 @@ function UI.create(dependencies)
                 task.spawn(function()
                     local nextRewardClaimAt = 0
                     local lastRewardMode = nil
-                    while extraContent.Parent do
+                    while rewardRow:IsDescendantOf(screen) do
                         local adventRemote, adventDoor = getAdventClaimTarget()
                         local rewardMode = adventRemote and "advent" or "daily"
                         if rewardMode ~= lastRewardMode then
@@ -2421,21 +2175,10 @@ function UI.create(dependencies)
                         task.wait(5)
                     end
                 end)
-                local donoEffectsLabel = Instance.new("TextLabel")
-                donoEffectsLabel.Size = UDim2.new(0, 200, 0, 24)
-                donoEffectsLabel.Position = UDim2.new(0, 10, 0, 296)
-                donoEffectsLabel.Text = "Disable Dono Effects"
-                donoEffectsLabel.BackgroundTransparency = 1
-                donoEffectsLabel.Parent = extraContent
-                styleFeatureLabel(donoEffectsLabel)
-
+                local donoEffectsToggleRow = extraPage.row(50, "Disable Dono Effects", "Hide global donation effects.", 74)
                 local donoEffectsToggle = Instance.new("TextButton")
-                donoEffectsToggle.Size = UDim2.new(0, 100, 0, 24)
-                donoEffectsToggle.Position = UDim2.new(0, 220, 0, 296)
                 donoEffectsToggle.Text = SETTINGS.disableDonoEffects and "ON" or "OFF"
-                donoEffectsToggle.Parent = extraContent
-                styleButton(donoEffectsToggle)
-                addFeatureHint(extraContent, "Turns off global donation effects through the game's setting.", 10, 326, 330)
+                extraPage.switch(donoEffectsToggle, donoEffectsToggleRow)
                 donoEffectsToggle.MouseButton1Click:Connect(function()
                     local requested = not (SETTINGS.disableDonoEffects == true)
                     local applied, applyError = setDonationEventsEnabled(not requested)
@@ -2448,12 +2191,6 @@ function UI.create(dependencies)
                     pcall(SaveSettings)
                     notify("Disable Dono Effects", requested and "Donation effects disabled." or "Donation effects enabled.", 4)
                 end)
-                addFeatureHint(frame, "Prevents idle disconnection.", 210, 13, 190)
-                addFeatureHint(frame, "Keeps activity input running.", 210, 45, 190)
-                addFeatureHint(frame, "Replays the selected emote automatically.", 210, 223, 190)
-                addFeatureHint(frame, "Adds a spin response when a donation is detected.", 210, 255, 210)
-                addFeatureHint(frame, "Adjusts spin strength; larger values spin faster.", 270, 284, 175)
-                addFeatureHint(extraContent, "Applies an executor-supported frame cap.", 10, 75, 330)
 
                 autoEmoteToggle.MouseButton1Click:Connect(function()
                     SETTINGS.emotePlaying = not SETTINGS.emotePlaying
@@ -2538,7 +2275,6 @@ function UI.create(dependencies)
                 startDonationMonitor = startDonationMonitor,
                 stopDonationMonitor = stopDonationMonitor,
                 styleButton = styleButton,
-                styleFeatureLabel = styleFeatureLabel,
                 tabFrames = tabFrames,
                 trackerRequest = trackerRequest,
                 trackerSessionId = trackerSessionId,
@@ -2585,76 +2321,29 @@ function UI.create(dependencies)
 
             -- Chat tab
             do
-                local frame = tabFrames.Chat
-                local label = Instance.new("TextLabel")
-                label.Size = UDim2.new(0,160,0,20)
-                label.Position = UDim2.new(0,10,0,10)
-                label.Text = "Auto Thank You"
-                label.BackgroundTransparency = 1
-                label.TextColor3 = Color3.new(1,1,1)
-                label.Font = Enum.Font.GothamBold
-                label.TextSize = 16
-                label.TextXAlignment = Enum.TextXAlignment.Left
-                label.Parent = frame
-
-                local autoLabel = Instance.new("TextLabel")
-                autoLabel.Size = UDim2.new(0,120,0,20)
-                autoLabel.Position = UDim2.new(0,10,0,44)
-                autoLabel.Text = "Enabled"
-                autoLabel.BackgroundTransparency = 1
-                autoLabel.TextColor3 = Color3.new(1,1,1)
-                autoLabel.Parent = frame
-
+                local page = createSettingsPage(tabFrames.Chat, "Chat")
+                local thankRow = page.row(10, "Auto Thank You", "Send a chat message when someone donates.", 74)
                 local autoToggle = Instance.new("TextButton")
-                autoToggle.Size = UDim2.new(0,60,0,20)
-                autoToggle.Position = UDim2.new(0,140,0,44)
                 autoToggle.Text = SETTINGS.chatAutoThankYou and "ON" or "OFF"
-                autoToggle.BackgroundColor3 = Color3.fromRGB(90,90,90)
-                autoToggle.TextColor3 = Color3.fromRGB(255,255,255)
-                autoToggle.Parent = frame
-                local autoCorner = Instance.new("UICorner") autoCorner.Parent = autoToggle
-                styleButton(autoToggle)
+                page.switch(autoToggle, thankRow)
                 autoToggle.MouseButton1Click:Connect(function()
                     SETTINGS.chatAutoThankYou = not SETTINGS.chatAutoThankYou
                     autoToggle.Text = SETTINGS.chatAutoThankYou and "ON" or "OFF"
                     pcall(SaveSettings)
                 end)
 
-                local spinThankYouInfo = Instance.new("TextLabel")
-                spinThankYouInfo.Size = UDim2.new(1, -20, 0, 44)
-                spinThankYouInfo.Position = UDim2.new(0, 10, 0, 78)
-                spinThankYouInfo.Text = "With Spin On Donation enabled, Auto Thank You replaces these messages with: “Spin speed increased by [actual increase].” The amount includes your Spin Speed Multiplier."
-                spinThankYouInfo.BackgroundTransparency = 1
-                spinThankYouInfo.TextColor3 = Color3.fromRGB(155, 215, 255)
-                spinThankYouInfo.Font = Enum.Font.GothamMedium
-                spinThankYouInfo.TextSize = 14
-                spinThankYouInfo.TextWrapped = true
-                spinThankYouInfo.TextXAlignment = Enum.TextXAlignment.Left
-                spinThankYouInfo.Parent = frame
-
-                local messageLabel = Instance.new("TextLabel")
-                messageLabel.Size = UDim2.new(0,160,0,20)
-                messageLabel.Position = UDim2.new(0,10,0,128)
-                messageLabel.Text = "Thank You Messages"
-                messageLabel.BackgroundTransparency = 1
-                messageLabel.TextColor3 = Color3.new(1,1,1)
-                messageLabel.Font = Enum.Font.GothamBold
-                messageLabel.TextSize = 16
-                messageLabel.Parent = frame
-
+                page.row(20, "Spin Messages", "With Spin On Donation on, PW reports the actual speed increase, including the multiplier.")
                 for i = 1, 3 do
+                    local messageRow = page.row(20 + i * 10, ("Thank You Message %d"):format(i), nil, nil, 78)
                     local msgBox = Instance.new("TextBox")
-                    msgBox.Size = UDim2.new(1, -20, 0, 28)
-                    msgBox.Position = UDim2.new(0,10,0, 154 + i * 36)
+                    msgBox.Size = UDim2.new(1, -24, 0, 32)
+                    msgBox.Position = UDim2.fromOffset(12, 34)
                     msgBox.Text = tostring(SETTINGS.thankYouMessages[i] or "")
-                    msgBox.BackgroundColor3 = Color3.fromRGB(60,60,60)
-                    msgBox.TextColor3 = Color3.fromRGB(255,255,255)
-                    msgBox.ClearTextOnFocus = false
                     msgBox.TextXAlignment = Enum.TextXAlignment.Left
-                    msgBox.Font = Enum.Font.GothamMedium
                     msgBox.TextSize = 16
-                    msgBox.Parent = frame
-                    local msgCorner = Instance.new("UICorner") msgCorner.Parent = msgBox
+                    msgBox.ClearTextOnFocus = false
+                    msgBox.Parent = messageRow
+                    styleButton(msgBox)
                     msgBox.FocusLost:Connect(function()
                         SETTINGS.thankYouMessages[i] = tostring(msgBox.Text or "")
                         pcall(SaveSettings)
