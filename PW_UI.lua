@@ -311,9 +311,9 @@ function UI.create(dependencies)
                     return sound
                 end
 
-                local hoverSound = makeSound("ButtonHover", clickId, 0.30)
-                local actionSound = makeSound("ButtonTap", clickId, 0.55)
-                local toggleSound = makeSound("SettingToggle", toggleId, 0.65)
+                local hoverSound = makeSound("ButtonHover", clickId, 0.50)
+                local actionSound = makeSound("ButtonTap", clickId, 0.85)
+                local toggleSound = makeSound("SettingToggle", toggleId, 1.00)
                 local fallback = makeSound("ButtonSoundFallback", "rbxasset://sounds/volume_slider.ogg", 0.35, 1.5)
                 local sounds = {hoverSound, actionSound, toggleSound, fallback}
                 task.defer(function()
