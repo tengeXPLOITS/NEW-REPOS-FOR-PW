@@ -1,26 +1,166 @@
 -- PLS WAIT - Custom script scaffold for place 14212732626
 -- Created: scaffold for user's booth claiming code integration
 
-repeat task.wait() until game:IsLoaded()
-
 local RuntimeEnv = (type(getgenv) == "function" and getgenv()) or _G
-local runtimeServerKey = tostring(game.PlaceId) .. ":" .. tostring(game.JobId)
-local bootLock = RuntimeEnv.PLS_WAIT_BOOT_LOCK
-do
-    if bootLock and bootLock.serverKey == runtimeServerKey and os.clock() - (bootLock.startedAt or 0) < 15 then
-        warn("[PLS WAIT] Duplicate script start ignored for this server.")
-        return
+local Players = game:GetService("Players")
+
+local function createLoadingScreen(playerGui)
+    local previous = playerGui:FindFirstChild("PlsWaitLoading")
+    if previous then previous:Destroy() end
+
+    local screen = Instance.new("ScreenGui")
+    screen.Name = "PlsWaitLoading"
+    screen.IgnoreGuiInset = true
+    screen.ResetOnSpawn = false
+    screen.DisplayOrder = 200
+    screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+    local card = Instance.new("CanvasGroup")
+    card.AnchorPoint = Vector2.new(0.5, 0.5)
+    card.Position = UDim2.fromScale(0.5, 0.5)
+    card.Size = UDim2.fromOffset(290, 156)
+    card.BackgroundTransparency = 1
+    card.Parent = screen
+
+    local tileSize = 88
+    local tile = Instance.new("TextLabel")
+    tile.Name = "Logo"
+    tile.AnchorPoint = Vector2.new(0.5, 0.5)
+    tile.Position = UDim2.fromScale(0.5, 0.5)
+    tile.Size = UDim2.fromOffset(tileSize, tileSize)
+    tile.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+    tile.BorderSizePixel = 0
+    tile.Text = "PW"
+    tile.Font = Enum.Font.BuilderSansBold
+    tile.TextColor3 = Color3.new(1, 1, 1)
+    tile.TextSize = 30
+    tile.Parent = card
+
+    local outline = Instance.new("UIStroke")
+    outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    outline.Color = Color3.new(1, 1, 1)
+    outline.Thickness = 1
+    outline.Transparency = 0.48
+    outline.Parent = tile
+
+    local status = Instance.new("TextLabel")
+    status.Name = "Status"
+    status.Position = UDim2.new(0, 0, 0.5, 48)
+    status.Size = UDim2.new(1, 0, 0, 24)
+    status.BackgroundTransparency = 1
+    status.Text = ""
+    status.TextColor3 = Color3.fromRGB(235, 235, 240)
+    status.Font = Enum.Font.BuilderSansBold
+    status.TextSize = 14
+    status.Parent = card
+
+    local trail = {}
+    for index = 1, 14 do
+        local dot = Instance.new("Frame")
+        local size = 5 - index * 0.14
+        dot.AnchorPoint = Vector2.new(0.5, 0.5)
+        dot.Size = UDim2.fromOffset(size, size)
+        dot.BackgroundColor3 = Color3.new(1, 1, 1)
+        dot.BackgroundTransparency = (index - 1) / 16
+        dot.BorderSizePixel = 0
+        dot.Parent = tile
+
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0.5, 0)
+        corner.Parent = dot
+
+        local glow = Instance.new("UIStroke")
+        glow.Color = outline.Color
+        glow.Thickness = 2
+        glow.Transparency = math.min(0.95, 0.7 + index * 0.02)
+        glow.Parent = dot
+        trail[index] = dot
     end
-    RuntimeEnv.PLS_WAIT_BOOT_LOCK = { serverKey = runtimeServerKey, startedAt = os.clock() }
+
+    local elapsed = 0
+    local startedAt = os.clock()
+    local half = tileSize / 2
+    local function draw(dt)
+        elapsed += dt
+        for index, dot in ipairs(trail) do
+            local distance = (elapsed * tileSize * 2.2 - (index - 1) * 2.3) % (4 * tileSize)
+            local side = math.floor(distance / tileSize)
+            local along = distance % tileSize
+            local x, y
+            if side == 0 then
+                x, y = along, 0
+            elseif side == 1 then
+                x, y = tileSize, along
+            elseif side == 2 then
+                x, y = tileSize - along, tileSize
+            else
+                x, y = 0, tileSize - along
+            end
+            local wave = math.sin(distance / 7 - elapsed * 4) * 1.6 / half
+            dot.Position = UDim2.fromOffset(x + (x - half) * wave, y + (y - half) * wave)
+        end
+    end
+
+    draw(0)
+    screen.Parent = playerGui
+    local motion = game:GetService("RunService").RenderStepped:Connect(draw)
+    screen.Destroying:Connect(function() motion:Disconnect() end)
+    local loading = true
+    task.delay(6, function()
+        if loading and screen.Parent and status.Text == "" then
+            status.Text = "Still loading PW…"
+        end
+    end)
+
+    local function setStatus(message)
+        status.Text = message or (os.clock() - startedAt >= 6 and "Still loading PW…" or "")
+    end
+
+    local function finish(errorMessage)
+        loading = false
+        if not screen.Parent then return end
+        if errorMessage then
+            motion:Disconnect()
+            setStatus(errorMessage)
+            task.delay(5, function() screen:Destroy() end)
+        else
+            local fade = game:GetService("TweenService"):Create(card, TweenInfo.new(0.18), {GroupTransparency = 1})
+            fade.Completed:Once(function() screen:Destroy() end)
+            fade:Play()
+        end
+    end
+
+    return setStatus, finish
 end
+
+local function fetchWithTimeout(fetch)
+    local complete, ok, result
+    local requestThread = task.spawn(function()
+        ok, result = pcall(fetch)
+        complete = true
+    end)
+    local deadline = os.clock() + 30
+    while not complete and os.clock() < deadline do task.wait(0.1) end
+    if not complete then
+        pcall(task.cancel, requestThread)
+        error("request timed out", 0)
+    end
+    if not ok then error(result, 0) end
+    return result
+end
+
+local function startPW(LocalPlayer, playerGui, setLoadingStatus)
+-- Wait for the game while the loader is already visible.
+local readyDeadline = os.clock() + 60
+while not game:IsLoaded() and os.clock() < readyDeadline do task.wait(0.1) end
+assert(game:IsLoaded(), "Roblox did not finish loading")
+
 if RuntimeEnv.PLS_WAIT_PLAYER_JOIN_CONNECTION then
     pcall(function() RuntimeEnv.PLS_WAIT_PLAYER_JOIN_CONNECTION:Disconnect() end)
     RuntimeEnv.PLS_WAIT_PLAYER_JOIN_CONNECTION = nil
 end
 
 -- Core services (ensure HttpService and httprequest available for community checks)
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -40,13 +180,13 @@ local function IsInCommunity()
     end
     local ok, res = pcall(function()
         local url = "https://games.roblox.com/v1/games/multiget-place-details?placeIds=" .. tostring(game.PlaceId)
-        local body = nil
-        if httprequest then
-            local r = httprequest({Url = url, Method = "GET", Headers = { ["User-Agent"] = "Roblox" }})
-            body = r and (r.Body or r.body or r.responseBody or r.text)
-        else
-            body = HttpService:GetAsync(url)
-        end
+        local body = fetchWithTimeout(function()
+            if httprequest then
+                local r = httprequest({Url = url, Method = "GET", Headers = { ["User-Agent"] = "Roblox" }})
+                return r and (r.Body or r.body or r.responseBody or r.text)
+            end
+            return HttpService:GetAsync(url)
+        end)
         if body then
             local decoded = HttpService:JSONDecode(body)
             if decoded and decoded[1] and decoded[1].universeId then
@@ -60,73 +200,45 @@ end
 
 if not IsInCommunity() then
     warn("❌ This script is restricted to the specified community games only. Aborting.")
-    return
+    return "PW is unavailable in this game."
 end
 
 local MODULE_BASE_URL = "https://raw.githubusercontent.com/tengeXPLOITS/NEW-REPOS-FOR-PW/main/"
 
-local function loadRemoteModule(fileName)
-    -- Avoid stale raw-content caches so the UI and controller modules stay on the same revision.
+local function loadRemoteModule(fileName, ...)
     local moduleUrl = MODULE_BASE_URL .. fileName .. "?cache=" .. tostring(os.time())
-    local source = game:HttpGet(moduleUrl)
-    assert(type(source) == "string" and source ~= "", "module source was empty")
-    local chunk, compileError = loadstring(source)
-    if not chunk then
-        local retryUrl = MODULE_BASE_URL .. fileName .. "?cache=" .. tostring(os.time()) .. "_retry"
-        source = game:HttpGet(retryUrl)
-        assert(type(source) == "string" and source ~= "", "module source was empty on retry")
-        chunk, compileError = loadstring(source)
+    local chunk, loadError
+    for attempt = 1, 2 do
+        local ok, result = pcall(function()
+            local source = fetchWithTimeout(function() return game:HttpGet(moduleUrl .. "_" .. attempt) end)
+            assert(type(source) == "string" and source ~= "", "module source was empty")
+            local compiled, compileError = loadstring(source)
+            return assert(compiled, compileError)
+        end)
+        if ok then
+            chunk = result
+            if attempt == 2 then setLoadingStatus() end
+            break
+        end
+        loadError = result
+        if attempt == 1 then
+            setLoadingStatus("Retrying PW download…")
+        end
     end
-    assert(chunk, compileError)
+    assert(chunk, ("Could not load %s: %s"):format(fileName, tostring(loadError)))
     local module = chunk()
-    assert(type(module) == "table", "module must return a table")
+    assert(type(module) == "table", fileName .. " must return a table")
+    for _, method in ipairs({...}) do
+        assert(type(module[method]) == "function", fileName .. " is missing " .. method)
+    end
     return module
 end
 
-local configModuleOk, ConfigModule = pcall(loadRemoteModule, "PW_config.lua")
-if not configModuleOk then
-    warn("[PLS WAIT] Could not load config module:", ConfigModule)
-    return
-end
-if type(ConfigModule.initializeSettings) ~= "function" or type(ConfigModule.create) ~= "function" then
-    warn("[PLS WAIT] Config module has an invalid interface.")
-    return
-end
-print("[PLS WAIT] Config module loaded successfully.")
-
-local spinModuleOk, SpinModule = pcall(loadRemoteModule, "PW_spin.lua")
-if not spinModuleOk then
-    warn("[PLS WAIT] Could not load spin module:", SpinModule)
-    return
-end
-if type(SpinModule.create) ~= "function" then
-    warn("[PLS WAIT] Spin module has an invalid interface.")
-    return
-end
-print("[PLS WAIT] Spin module loaded successfully.")
-
-local uiModuleOk, UIModule = pcall(loadRemoteModule, "PW_UI.lua")
-if not uiModuleOk then
-    warn("[PLS WAIT] Could not load UI module:", UIModule)
-    return
-end
-if type(UIModule.create) ~= "function" then
-    warn("[PLS WAIT] UI module has an invalid interface.")
-    return
-end
-print("[PLS WAIT] UI module loaded successfully.")
-
-local serverHopUIModuleOk, ServerHopUIModule = pcall(loadRemoteModule, "PW_UI_ServerHop.lua")
-if not serverHopUIModuleOk or type(ServerHopUIModule.create) ~= "function" then
-    warn("[PLS WAIT] Could not load Server Hop UI module:", ServerHopUIModule)
-    return
-end
-
-local webhookUIModuleOk, WebhookUIModule = pcall(loadRemoteModule, "PW_UI_Webhook.lua")
-if not webhookUIModuleOk or type(WebhookUIModule.create) ~= "function" then
-    warn("[PLS WAIT] Could not load Webhook UI module:", WebhookUIModule)
-    return
-end
+local ConfigModule = loadRemoteModule("PW_config.lua", "initializeSettings", "create")
+local SpinModule = loadRemoteModule("PW_spin.lua", "create")
+local UIModule = loadRemoteModule("PW_UI.lua", "create")
+local ServerHopUIModule = loadRemoteModule("PW_UI_ServerHop.lua", "create")
+local WebhookUIModule = loadRemoteModule("PW_UI_Webhook.lua", "create")
 
 SETTINGS = SETTINGS or {}
 -- Webhook / donation helpers
@@ -216,7 +328,7 @@ local function hopIfStaffPresent()
     end
 end
 
-Players.PlayerAdded:Connect(function(player)
+local function onPlayerAdded(player)
     task.wait(1)
     if not SETTINGS.staffHop then
         return
@@ -225,12 +337,7 @@ Players.PlayerAdded:Connect(function(player)
     if isStaffRole(role) then
         hopIfStaffPresent()
     end
-end)
-
-task.spawn(function()
-    task.wait(2)
-    hopIfStaffPresent()
-end)
+end
 
 notify = function(title, text, duration)
     -- Notifications suppressed per user request
@@ -1227,12 +1334,12 @@ serverHopNow = function(minPlayers, maxPlayers, persistent, searchSource)
     return activeHopTask
 end
 
-TeleportService.TeleportInitFailed:Connect(function(player, result, message, placeId)
+local function onTeleportInitFailed(player, result, message, placeId)
     if (player and player ~= LocalPlayer) or (placeId and tonumber(placeId) ~= PLACE_ID) then return end
     lastTeleportFailureAt = os.clock()
     SETTINGS.serverHopStatus = "Teleport failed; retrying..."
     warn("[PLS WAIT] Teleport failed; the active hop loop will retry:", result, message)
-end)
+end
 
 local function hookPlayer(player)
     if tryHookPlayerStat(player) then return end
@@ -1940,8 +2047,7 @@ local function claimBooth()
     return ok, res
 end
 
-local spinFeatureOk, spinFeatureOrError = pcall(function()
-    return SpinModule.create({
+SpinFeature = SpinModule.create({
         LocalPlayer = LocalPlayer,
         Workspace = Workspace,
         settings = SETTINGS,
@@ -1954,13 +2060,7 @@ local spinFeatureOk, spinFeatureOrError = pcall(function()
         computeStandPlacement = computeStandPlacement,
         moveCharacterToPosition = moveCharacterToPosition,
         notify = notify,
-    })
-end)
-if not spinFeatureOk then
-    warn("[PLS WAIT] Could not initialize spin module:", spinFeatureOrError)
-    return
-end
-SpinFeature = spinFeatureOrError
+})
 applyDonationSpin = SpinFeature.applyDonationSpin
 if type(applyDonationSpin) ~= "function" or type(SpinFeature.ensureSpinPart) ~= "function"
     or type(SpinFeature.startBoothReturnMonitor) ~= "function"
@@ -1969,15 +2069,14 @@ if type(applyDonationSpin) ~= "function" or type(SpinFeature.ensureSpinPart) ~= 
     or type(SpinFeature.getActivityStatus) ~= "function"
     or type(SpinFeature.setHelicopterEnabled) ~= "function"
     or type(SpinFeature.ensureHelicopter) ~= "function" then
-    warn("[PLS WAIT] Spin module is missing required feature methods.")
-    return
+    error("Spin module is missing required feature methods.")
 end
 applyDonationHelicopter = SpinFeature.applyDonationHelicopter
 applyDonationLap = SpinFeature.applyDonationLap
 
-local uiInitialized, uiError = pcall(function()
-    UIModule.create({
+local ui = UIModule.create({
         LocalPlayer = LocalPlayer,
+        playerGui = playerGui,
         Players = Players,
         ReplicatedStorage = ReplicatedStorage,
         HttpService = HttpService,
@@ -2007,8 +2106,48 @@ local uiInitialized, uiError = pcall(function()
         clearDonationJumps = clearDonationJumps,
         ServerHopUIModule = ServerHopUIModule,
         WebhookUIModule = WebhookUIModule,
-    })
+})
+assert(ui and ui.Parent == playerGui and ui.Enabled, "PW UI did not open")
+local playerAddedConnection = Players.PlayerAdded:Connect(onPlayerAdded)
+local teleportFailedConnection = TeleportService.TeleportInitFailed:Connect(onTeleportInitFailed)
+ui.Destroying:Connect(function()
+    playerAddedConnection:Disconnect()
+    teleportFailedConnection:Disconnect()
 end)
-if not uiInitialized then
-    warn("[PLS WAIT] Could not initialize UI module:", uiError)
+task.delay(2, function()
+    if ui.Parent then hopIfStaffPresent() end
+end)
 end
+
+local function launchPW()
+    if RuntimeEnv.PLS_WAIT_BOOT_LOCK and RuntimeEnv.PLS_WAIT_BOOT_LOCK.loading then
+        warn("[PLS WAIT] Startup is already in progress.")
+        return
+    end
+
+    RuntimeEnv.PLS_WAIT_BOOT_LOCK = {loading = true}
+    local playerGui, finishLoading
+    local ok, startupMessage = pcall(function()
+        local deadline = os.clock() + 30
+        while not Players.LocalPlayer and os.clock() < deadline do task.wait(0.1) end
+        local player = assert(Players.LocalPlayer, "LocalPlayer is not available")
+        playerGui = assert(player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui", 15),
+            "PlayerGui is not available")
+        local existing = playerGui:FindFirstChild("PlsWaitUI")
+        if existing and existing.Enabled then return end
+        local setLoadingStatus
+        setLoadingStatus, finishLoading = createLoadingScreen(playerGui)
+        return startPW(player, playerGui, setLoadingStatus)
+    end)
+
+    if not ok then
+        warn("[PLS WAIT] Could not start:", startupMessage)
+        local partialUI = playerGui and playerGui:FindFirstChild("PlsWaitUI")
+        if partialUI and not partialUI.Enabled then partialUI:Destroy() end
+        startupMessage = "PW couldn't load. Run it again."
+    end
+    RuntimeEnv.PLS_WAIT_BOOT_LOCK = nil
+    if finishLoading then finishLoading(startupMessage) end
+end
+
+launchPW()
