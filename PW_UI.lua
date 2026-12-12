@@ -295,18 +295,27 @@ function UI.create(dependencies)
                 return button:GetAttribute("WinterSelected") == true or readToggleState(button) == true
             end
             local function addButtonSounds(screen)
-                local function makeSound(name, volume, speed)
+                local function makeSound(name, volume, speed, duration)
                     local sound = Instance.new("Sound")
                     sound.Name = name
                     sound.SoundId = "rbxasset://sounds/volume_slider.ogg"
-                    sound.Volume = volume
                     sound.PlaybackSpeed = speed
+                    sound.PlaybackRegionsEnabled = true
+                    sound.PlaybackRegion = NumberRange.new(0, duration * speed)
                     sound.Parent = screen
-                    return sound
+                    local fade = TweenService:Create(sound, TweenInfo.new(duration, Enum.EasingStyle.Quad), {Volume = 0})
+                    local function play()
+                        fade:Cancel()
+                        sound:Stop()
+                        sound.Volume = volume
+                        sound:Play()
+                        fade:Play()
+                    end
+                    return sound, play
                 end
 
-                local hoverSound = makeSound("ButtonHover", 0.10, 2.5)
-                local enableSound = makeSound("SettingEnabled", 0.22, 1.15)
+                local hoverSound, playHover = makeSound("ButtonHover", 0.08, 1.45, 0.16)
+                local enableSound, playEnable = makeSound("SettingEnabled", 0.15, 1.0, 0.27)
                 local lastHoverAt = -math.huge
                 local connected = setmetatable({}, {__mode = "k"})
                 local function connectButton(button)
@@ -317,8 +326,7 @@ function UI.create(dependencies)
                         local now = os.clock()
                         if now - lastHoverAt < 0.09 then return end
                         lastHoverAt = now
-                        hoverSound:Stop()
-                        hoverSound:Play()
+                        playHover()
                     end)
                     if not button:IsA("TextButton") then return end
                     local enabled = readToggleState(button)
@@ -330,8 +338,7 @@ function UI.create(dependencies)
                         enabled = nextEnabled
                         if turnedOn and screen.Enabled and button:IsDescendantOf(screen) then
                             hoverSound:Stop()
-                            enableSound:Stop()
-                            enableSound:Play()
+                            playEnable()
                         end
                     end)
                 end
