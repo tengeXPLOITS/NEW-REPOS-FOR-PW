@@ -318,31 +318,46 @@ function UI.create(dependencies)
                     return sound, play
                 end
 
-                local hoverSound, playHover = makeSound("ButtonHover", 0.08, 1.45, 0.16)
-                local enableSound, playEnable = makeSound("SettingEnabled", 0.15, 1.0, 0.27)
+                local hoverSound, playHover = makeSound("ButtonHover", 0.055, 1.6, 0.11)
+                local actionSound, playAction = makeSound("ButtonTap", 0.12, 1.18, 0.16)
+                local enableSound, playEnable = makeSound("SettingEnabled", 0.16, 1.03, 0.24)
                 local lastHoverAt = -math.huge
                 local connected = setmetatable({}, {__mode = "k"})
                 local function connectButton(button)
                     if not button:IsA("GuiButton") or connected[button] then return end
                     connected[button] = true
                     button.MouseEnter:Connect(function()
-                        if not screen.Enabled or not button.Visible or not button.Interactable or enableSound.IsPlaying then return end
+                        if not screen.Enabled or not button.Visible or not button.Interactable
+                            or enableSound.IsPlaying or actionSound.IsPlaying then return end
                         local now = os.clock()
                         if now - lastHoverAt < 0.09 then return end
                         lastHoverAt = now
                         playHover()
                     end)
-                    if not button:IsA("TextButton") then return end
-                    local enabled = readToggleState(button)
-                    if enabled == nil then return end
+                    local enabled
+                    if button:IsA("TextButton") then enabled = readToggleState(button) end
+                    if enabled == nil then
+                        button.Activated:Connect(function()
+                            if screen.Enabled and button:IsDescendantOf(screen) then
+                                hoverSound:Stop()
+                                enableSound:Stop()
+                                playAction()
+                            end
+                        end)
+                        return
+                    end
                     button:GetPropertyChangedSignal("Text"):Connect(function()
                         local nextEnabled = readToggleState(button)
-                        if nextEnabled == nil then return end
-                        local turnedOn = nextEnabled and not enabled
+                        if nextEnabled == nil or nextEnabled == enabled then return end
                         enabled = nextEnabled
-                        if turnedOn and screen.Enabled and button:IsDescendantOf(screen) then
-                            hoverSound:Stop()
+                        if not screen.Enabled or not button:IsDescendantOf(screen) then return end
+                        hoverSound:Stop()
+                        if enabled then
+                            actionSound:Stop()
                             playEnable()
+                        else
+                            enableSound:Stop()
+                            playAction()
                         end
                     end)
                 end
@@ -380,6 +395,7 @@ function UI.create(dependencies)
                     elseif object:IsA("ImageButton") then
                         object.BackgroundColor3 = WINTER_COLORS.background
                     elseif object:IsA("Frame") and object.BackgroundTransparency < 1 then
+                        if object:GetAttribute("SettingsControlVisual") then return end
                         object.BackgroundColor3 = object.Name == "TapRipple" and WINTER_COLORS.ice
                             or object.Name == "MainFrame" and WINTER_COLORS.background
                             or object.Name == "TabAccent" and WINTER_COLORS.ice or WINTER_COLORS.panel
@@ -492,6 +508,224 @@ function UI.create(dependencies)
                 label.TextSize = 14
                 label.TextWrapped = true
                 label.TextColor3 = Color3.fromRGB(235, 240, 245)
+            end
+
+            local function createSettingsPage(panel, title)
+                local function rounded(object, radius)
+                    local corner = Instance.new("UICorner")
+                    corner.CornerRadius = UDim.new(0, radius)
+                    corner.Parent = object
+                end
+                local function label(parent, value, size)
+                    local text = Instance.new("TextLabel")
+                    text.BackgroundTransparency = 1
+                    text.Font = UI_FONT
+                    text.Text = value
+                    text.TextSize = size
+                    text.TextXAlignment = Enum.TextXAlignment.Left
+                    text.Parent = parent
+                    return text
+                end
+
+                local heading = label(panel, title, 21)
+                heading.Position = UDim2.fromOffset(14, 6)
+                heading.Size = UDim2.new(1, -28, 0, 34)
+
+                local scroll = Instance.new("ScrollingFrame")
+                scroll.Name = "SettingsScroll"
+                scroll.Position = UDim2.fromOffset(0, 44)
+                scroll.Size = UDim2.new(1, 0, 1, -44)
+                scroll.BackgroundTransparency = 1
+                scroll.BorderSizePixel = 0
+                scroll.CanvasSize = UDim2.fromOffset(0, 0)
+                scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+                scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+                scroll.ScrollBarThickness = 4
+                scroll.ScrollBarImageColor3 = WINTER_COLORS.edge
+                scroll.Parent = panel
+
+                local padding = Instance.new("UIPadding")
+                padding.PaddingLeft = UDim.new(0, 12)
+                padding.PaddingRight = UDim.new(0, 14)
+                padding.PaddingBottom = UDim.new(0, 12)
+                padding.Parent = scroll
+                local list = Instance.new("UIListLayout")
+                list.SortOrder = Enum.SortOrder.LayoutOrder
+                list.Padding = UDim.new(0, 8)
+                list.Parent = scroll
+
+                local function row(order, titleText, description, controlWidth, height)
+                    local card = Instance.new("Frame")
+                    card.Name = "SettingsRow"
+                    card:SetAttribute("SettingsControlVisual", true)
+                    card.LayoutOrder = order
+                    card.Size = UDim2.new(1, 0, 0, height or 66)
+                    card.BackgroundColor3 = WINTER_COLORS.background
+                    card.BorderSizePixel = 0
+                    rounded(card, 9)
+                    card.Parent = scroll
+
+                    local nameLabel = label(card, titleText, 16)
+                    nameLabel.Position = UDim2.fromOffset(12, 7)
+                    nameLabel.Size = UDim2.new(1, -(controlWidth or 0) - 32, 0, 22)
+                    local hint
+                    if description then
+                        hint = label(card, description, 12)
+                        hint.Font = Enum.Font.BuilderSansMedium
+                        hint.Name = "FeatureHint"
+                        hint.Position = UDim2.fromOffset(12, 30)
+                        hint.Size = UDim2.new(1, -(controlWidth or 0) - 32, 0, 29)
+                        hint.TextWrapped = true
+                        hint.TextYAlignment = Enum.TextYAlignment.Top
+                    end
+                    return card, nameLabel, hint
+                end
+
+                local function place(control, card, width, height)
+                    control.AnchorPoint = Vector2.new(1, 0.5)
+                    control.Position = UDim2.new(1, -12, 0.5, 0)
+                    control.Size = UDim2.fromOffset(width, height or 34)
+                    control.Parent = card
+                    if control:IsA("TextBox") then
+                        control.TextSize = 16
+                        control.TextXAlignment = Enum.TextXAlignment.Center
+                        rounded(control, 7)
+                    end
+                end
+
+                local function switch(button, card)
+                    place(button, card, 74, 32)
+                    button.TextTransparency = 1
+                    button.AutoButtonColor = false
+
+                    local track = Instance.new("Frame")
+                    track:SetAttribute("SettingsControlVisual", true)
+                    track.Size = UDim2.fromScale(1, 1)
+                    track.ZIndex = button.ZIndex + 1
+                    rounded(track, 16)
+                    track.Parent = button
+                    local knob = Instance.new("Frame")
+                    knob:SetAttribute("SettingsControlVisual", true)
+                    knob.AnchorPoint = Vector2.new(0, 0.5)
+                    knob.Size = UDim2.fromOffset(20, 20)
+                    knob.ZIndex = track.ZIndex + 1
+                    rounded(knob, 10)
+                    knob.Parent = track
+                    local badge = label(track, "", 11)
+                    badge.TextXAlignment = Enum.TextXAlignment.Center
+                    badge.Size = UDim2.fromOffset(33, 32)
+                    badge.ZIndex = track.ZIndex + 1
+                    local motion, previousState
+                    local function update(animate)
+                        local enabled = readToggleState(button) == true
+                        if previousState == enabled then return end
+                        previousState = enabled
+                        badge.Text = enabled and "ON" or "OFF"
+                        badge.Position = UDim2.fromOffset(enabled and 5 or 34, 0)
+                        track.BackgroundColor3 = enabled and WINTER_COLORS.active or WINTER_COLORS.input
+                        knob.BackgroundColor3 = enabled and WINTER_COLORS.ice or WINTER_COLORS.muted
+                        local position = UDim2.new(0, enabled and 48 or 6, 0.5, 0)
+                        if motion then motion:Cancel() end
+                        if animate then
+                            motion = TweenService:Create(knob, TweenInfo.new(0.17, Enum.EasingStyle.Quad), {Position = position})
+                            motion:Play()
+                        else
+                            knob.Position = position
+                        end
+                    end
+                    update(false)
+                    button:GetPropertyChangedSignal("Text"):Connect(function() update(true) end)
+                end
+
+                local function slider(card, name, low, high, initial, change, commit)
+                    local hit = Instance.new("TextButton")
+                    hit.Name = name
+                    hit.Text = ""
+                    hit.BackgroundTransparency = 1
+                    hit.AutoButtonColor = false
+                    hit.Selectable = false
+                    place(hit, card, 150, 36)
+                    local valueLabel = label(hit, "", 15)
+                    valueLabel.Position = UDim2.fromOffset(106, 0)
+                    valueLabel.Size = UDim2.fromOffset(44, 36)
+                    valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+
+                    local track = Instance.new("Frame")
+                    track:SetAttribute("SettingsControlVisual", true)
+                    track.Position = UDim2.fromOffset(8, 15)
+                    track.Size = UDim2.fromOffset(90, 6)
+                    track.BackgroundColor3 = WINTER_COLORS.surface
+                    rounded(track, 3)
+                    track.Parent = hit
+                    local fill = Instance.new("Frame")
+                    fill:SetAttribute("SettingsControlVisual", true)
+                    fill.BackgroundColor3 = WINTER_COLORS.ice
+                    fill.BorderSizePixel = 0
+                    rounded(fill, 3)
+                    fill.Parent = track
+                    local thumb = Instance.new("Frame")
+                    thumb:SetAttribute("SettingsControlVisual", true)
+                    thumb.AnchorPoint = Vector2.new(0.5, 0.5)
+                    thumb.Size = UDim2.fromOffset(14, 14)
+                    thumb.BackgroundColor3 = WINTER_COLORS.text
+                    rounded(thumb, 7)
+                    thumb.Parent = track
+
+                    local value = math.clamp(math.round(initial), low, high)
+                    local function render()
+                        local fraction = (value - low) / (high - low)
+                        fill.Size = UDim2.fromScale(fraction, 1)
+                        thumb.Position = UDim2.fromScale(fraction, 0.5)
+                        valueLabel.Text = ("%d%%"):format(value)
+                    end
+                    render()
+                    local pointer, previousValue
+                    local function setFromX(x)
+                        local width = track.AbsoluteSize.X
+                        if width <= 0 then return end
+                        local fraction = math.clamp((x - track.AbsolutePosition.X) / width, 0, 1)
+                        local nextValue = math.round(low + (high - low) * fraction)
+                        if value == nextValue then return end
+                        value = nextValue
+                        change(value)
+                        render()
+                    end
+                    local function finishDrag()
+                        if not pointer then return end
+                        pointer = nil
+                        scroll.ScrollingEnabled = true
+                        if value ~= previousValue then commit() end
+                    end
+                    hit.InputBegan:Connect(function(input)
+                        if pointer or (input.UserInputType ~= Enum.UserInputType.MouseButton1
+                            and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+                        pointer, previousValue = input, value
+                        scroll.ScrollingEnabled = false
+                        setFromX(input.Position.X)
+                    end)
+                    local moveConnection = UserInputService.InputChanged:Connect(function(input)
+                        if not pointer then return end
+                        if (pointer.UserInputType == Enum.UserInputType.Touch and input == pointer)
+                            or (pointer.UserInputType == Enum.UserInputType.MouseButton1
+                            and input.UserInputType == Enum.UserInputType.MouseMovement) then
+                            setFromX(input.Position.X)
+                        end
+                    end)
+                    local endConnection = UserInputService.InputEnded:Connect(function(input)
+                        if pointer and (input == pointer or (pointer.UserInputType == Enum.UserInputType.MouseButton1
+                            and input.UserInputType == Enum.UserInputType.MouseButton1)) then finishDrag() end
+                    end)
+                    local focusConnection = UserInputService.WindowFocusReleased:Connect(finishDrag)
+                    hit.Destroying:Connect(function()
+                        moveConnection:Disconnect()
+                        endConnection:Disconnect()
+                        focusConnection:Disconnect()
+                        finishDrag()
+                    end)
+                    return hit
+                end
+
+                return {row = row, place = place, switch = switch, slider = slider}
             end
 
             local function addFeatureHint(parent, text, x, y, width)
@@ -2297,6 +2531,7 @@ function UI.create(dependencies)
                 serverSearchAttempt = serverSearchAttempt,
                 supportsVoiceHop = dependencies.supportsVoiceHop == true,
                 normalizeVoiceHopChance = ConfigModule.normalizeVoiceHopChance,
+                createSettingsPage = createSettingsPage,
                 SETTINGS = SETTINGS,
                 simulateTouchTapPulse = simulateTouchTapPulse,
                 SpinFeature = SpinFeature,
@@ -2344,6 +2579,7 @@ function UI.create(dependencies)
                 stopDonationMonitor = stopDonationMonitor,
                 styleButton = styleButton,
                 tabFrames = tabFrames,
+                createSettingsPage = createSettingsPage,
                 updateBoothText = updateBoothText,
             })
 
