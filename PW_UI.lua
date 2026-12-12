@@ -273,21 +273,21 @@ function UI.create(dependencies)
             local TweenService = game:GetService("TweenService")
             -- Provide a small UI helper used by buttons
             local UI_FONT = Enum.Font.BuilderSansBold
-            local WINTER_COLORS = {
-                background = Color3.fromRGB(20, 26, 35),
-                panel = Color3.fromRGB(30, 38, 50),
-                surface = Color3.fromRGB(42, 54, 69),
-                input = Color3.fromRGB(25, 33, 44),
-                active = Color3.fromRGB(56, 105, 137),
-                edge = Color3.fromRGB(76, 96, 114),
-                text = Color3.fromRGB(238, 244, 248),
-                muted = Color3.fromRGB(167, 186, 200),
-                ice = Color3.fromRGB(143, 211, 241),
-                badge = Color3.fromRGB(55, 62, 72),
-                badgeText = Color3.fromRGB(220, 227, 232),
-                badgeEdge = Color3.fromRGB(95, 108, 120),
-                titleTop = Color3.fromRGB(49, 84, 107),
-                titleBottom = Color3.fromRGB(31, 56, 76),
+            local UI_COLORS = {
+                background = Color3.fromRGB(29, 29, 29),
+                panel = Color3.fromRGB(39, 39, 39),
+                surface = Color3.fromRGB(56, 56, 56),
+                input = Color3.fromRGB(45, 45, 45),
+                active = Color3.fromRGB(82, 82, 82),
+                edge = Color3.fromRGB(89, 89, 89),
+                text = Color3.fromRGB(244, 244, 244),
+                muted = Color3.fromRGB(181, 181, 181),
+                highlight = Color3.fromRGB(221, 221, 221),
+                badge = Color3.fromRGB(48, 48, 48),
+                badgeText = Color3.fromRGB(227, 227, 227),
+                badgeEdge = Color3.fromRGB(107, 107, 107),
+                titleTop = Color3.fromRGB(71, 71, 71),
+                titleBottom = Color3.fromRGB(52, 52, 52),
             }
             local function readToggleState(button)
                 local text = button.Text:upper()
@@ -366,63 +366,63 @@ function UI.create(dependencies)
                 end
                 screen.DescendantAdded:Connect(connectButton)
             end
-            local function applyWinterStyle(object)
+            local function applyThemeStyle(object)
                 pcall(function()
                     if object:IsA("TextLabel") then
                         object.Font = UI_FONT
                         if object.Name == "LiveUsersTracker" then
-                            object.TextColor3 = WINTER_COLORS.badgeText
-                            object.BackgroundColor3 = WINTER_COLORS.badge
+                            object.TextColor3 = UI_COLORS.badgeText
+                            object.BackgroundColor3 = UI_COLORS.badge
                         else
-                            object.TextColor3 = (object.Name == "FeatureHint" or object.Name == "SidebarTitle") and WINTER_COLORS.muted or WINTER_COLORS.text
-                            if object.BackgroundTransparency < 1 then object.BackgroundColor3 = WINTER_COLORS.surface end
+                            object.TextColor3 = (object.Name == "FeatureHint" or object.Name == "SidebarTitle") and UI_COLORS.muted or UI_COLORS.text
+                            if object.BackgroundTransparency < 1 then object.BackgroundColor3 = UI_COLORS.surface end
                         end
                     elseif object:IsA("TextButton") then
                         object.Font = UI_FONT
                         if object.Name == "GoalColorOption" then
                             local color = GOAL_BAR_COLORS[object:GetAttribute("GoalBarColor")]
-                            object.TextColor3 = Color3.fromRGB(27, 34, 44)
-                            object.BackgroundColor3 = color and color.swatch or WINTER_COLORS.surface
+                            object.TextColor3 = UI_COLORS.background
+                            object.BackgroundColor3 = color and color.swatch or UI_COLORS.surface
                         else
-                            object.TextColor3 = WINTER_COLORS.text
-                            object.BackgroundColor3 = buttonUsesActiveColor(object) and WINTER_COLORS.active or WINTER_COLORS.surface
+                            object.TextColor3 = UI_COLORS.text
+                            object.BackgroundColor3 = buttonUsesActiveColor(object) and UI_COLORS.active or UI_COLORS.surface
                         end
                     elseif object:IsA("TextBox") then
                         object.Font = UI_FONT
-                        object.TextColor3 = WINTER_COLORS.text
-                        object.BackgroundColor3 = WINTER_COLORS.input
-                        object.PlaceholderColor3 = WINTER_COLORS.muted
+                        object.TextColor3 = UI_COLORS.text
+                        object.BackgroundColor3 = UI_COLORS.input
+                        object.PlaceholderColor3 = UI_COLORS.muted
                     elseif object:IsA("ImageButton") then
-                        object.BackgroundColor3 = WINTER_COLORS.background
+                        object.BackgroundColor3 = UI_COLORS.background
                     elseif object:IsA("Frame") and object.BackgroundTransparency < 1 then
-                        if object:GetAttribute("SettingsControlVisual") then return end
-                        object.BackgroundColor3 = object.Name == "TapRipple" and WINTER_COLORS.ice
-                            or object.Name == "MainFrame" and WINTER_COLORS.background
-                            or object.Name == "TabAccent" and WINTER_COLORS.ice or WINTER_COLORS.panel
+                        if object:GetAttribute("SettingsControlVisual") or object.Name == "TitleBar" then return end
+                        object.BackgroundColor3 = object.Name == "TapRipple" and UI_COLORS.highlight
+                            or object.Name == "MainFrame" and UI_COLORS.background
+                            or object.Name == "TabAccent" and UI_COLORS.highlight or UI_COLORS.panel
                     elseif object:IsA("UIStroke") then
                         if object.Parent and object.Parent.Name == "GoalColorOption" then
                             local selected = object.Parent:GetAttribute("GoalColorSelected") == true
-                            object.Color = selected and WINTER_COLORS.text or WINTER_COLORS.edge
+                            object.Color = selected and UI_COLORS.text or UI_COLORS.edge
                             object.Thickness = selected and 2 or 1
                         else
-                            object.Color = object.Parent and object.Parent.Name == "LiveUsersTracker" and WINTER_COLORS.badgeEdge
-                                or object.Parent and object.Parent.Name == "TabButton" and object.Parent:GetAttribute("WinterSelected") and WINTER_COLORS.ice
-                                or WINTER_COLORS.edge
+                            object.Color = object.Parent and object.Parent.Name == "LiveUsersTracker" and UI_COLORS.badgeEdge
+                                or object.Parent and object.Parent.Name == "TabButton" and object.Parent:GetAttribute("WinterSelected") and UI_COLORS.highlight
+                                or UI_COLORS.edge
                         end
                     elseif object:IsA("UIGradient") then
                         if object.Parent and object.Parent.Name == "TitleBar" then
-                            object.Color = ColorSequence.new(WINTER_COLORS.titleTop, WINTER_COLORS.titleBottom)
+                            object.Color = ColorSequence.new(UI_COLORS.titleTop, UI_COLORS.titleBottom)
                         else
-                            object.Color = ColorSequence.new(WINTER_COLORS.panel, WINTER_COLORS.background)
+                            object.Color = ColorSequence.new(UI_COLORS.panel, UI_COLORS.background)
                         end
                     end
                 end)
             end
-            local function applyWinterTheme(root)
+            local function applyTheme(root)
                 for _, object in ipairs(root:GetDescendants()) do
-                    applyWinterStyle(object)
+                    applyThemeStyle(object)
                 end
-                root.DescendantAdded:Connect(applyWinterStyle)
+                root.DescendantAdded:Connect(applyThemeStyle)
             end
             local function styleButton(btn, accentColor)
                 if not btn then return end
@@ -435,7 +435,7 @@ function UI.create(dependencies)
                             local color = GOAL_BAR_COLORS[btn:GetAttribute("GoalBarColor")]
                             if color then return color.swatch end
                         end
-                        return buttonUsesActiveColor(btn) and WINTER_COLORS.active or WINTER_COLORS.surface
+                        return buttonUsesActiveColor(btn) and UI_COLORS.active or UI_COLORS.surface
                     end
                     local base = baseColor()
                     local colorTween
@@ -458,7 +458,7 @@ function UI.create(dependencies)
                     stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
                     stroke.Thickness = 1
                     stroke.Transparency = 0.18
-                    stroke.Color = WINTER_COLORS.edge
+                    stroke.Color = UI_COLORS.edge
                     stroke.Parent = btn
                     if not btn:IsA("TextButton") then return end
                     local function tint(color, duration)
@@ -469,7 +469,7 @@ function UI.create(dependencies)
                     btn.InputBegan:Connect(function(input)
                         if input.UserInputType ~= Enum.UserInputType.MouseButton1
                             and input.UserInputType ~= Enum.UserInputType.Touch then return end
-                        tint(base:Lerp(WINTER_COLORS.ice, 0.18), 0.08)
+                        tint(base:Lerp(UI_COLORS.highlight, 0.18), 0.08)
                         local point = Vector2.new(input.Position.X, input.Position.Y) - btn.AbsolutePosition
                         local diameter = math.max(btn.AbsoluteSize.X, btn.AbsoluteSize.Y) * 2
                         if diameter <= 0 then return end
@@ -478,7 +478,7 @@ function UI.create(dependencies)
                         ripple.Size = UDim2.fromOffset(0, 0)
                         ripple.Position = UDim2.fromOffset(math.clamp(point.X, 0, btn.AbsoluteSize.X), math.clamp(point.Y, 0, btn.AbsoluteSize.Y))
                         ripple.AnchorPoint = Vector2.new(0.5, 0.5)
-                        ripple.BackgroundColor3 = WINTER_COLORS.ice
+                        ripple.BackgroundColor3 = UI_COLORS.highlight
                         ripple.BackgroundTransparency = 0.7
                         ripple.BorderSizePixel = 0
                         ripple.ZIndex = btn.ZIndex + 1
@@ -498,7 +498,7 @@ function UI.create(dependencies)
                             tint(base, 0.16)
                         end
                     end)
-                    btn.MouseEnter:Connect(function() tint(base:Lerp(WINTER_COLORS.ice, 0.07), 0.16) end)
+                    btn.MouseEnter:Connect(function() tint(base:Lerp(UI_COLORS.highlight, 0.07), 0.16) end)
                     btn.MouseLeave:Connect(function() tint(base, 0.16) end)
                 end)
             end
@@ -534,7 +534,7 @@ function UI.create(dependencies)
                 scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
                 scroll.ScrollingDirection = Enum.ScrollingDirection.Y
                 scroll.ScrollBarThickness = 4
-                scroll.ScrollBarImageColor3 = WINTER_COLORS.edge
+                scroll.ScrollBarImageColor3 = UI_COLORS.edge
                 scroll.Parent = panel
 
                 local padding = Instance.new("UIPadding")
@@ -553,7 +553,7 @@ function UI.create(dependencies)
                     card:SetAttribute("SettingsControlVisual", true)
                     card.LayoutOrder = order
                     card.Size = UDim2.new(1, 0, 0, height or 66)
-                    card.BackgroundColor3 = WINTER_COLORS.background
+                    card.BackgroundColor3 = UI_COLORS.background
                     card.BorderSizePixel = 0
                     rounded(card, 9)
                     card.Parent = scroll
@@ -587,26 +587,48 @@ function UI.create(dependencies)
                 end
 
                 local function switch(button, card)
-                    place(button, card, 74, 32)
+                    place(button, card, 74, 34)
                     button.TextTransparency = 1
+                    button.BackgroundTransparency = 1
+                    button.BorderSizePixel = 0
                     button.AutoButtonColor = false
 
                     local track = Instance.new("Frame")
-                    track:SetAttribute("SettingsControlVisual", true)
+                    track.Name = "SwitchTrack"
                     track.Size = UDim2.fromScale(1, 1)
+                    track.BackgroundTransparency = 1
                     track.ZIndex = button.ZIndex + 1
-                    rounded(track, 16)
                     track.Parent = button
+
+                    -- Offset rounded ends and a curved bridge form the track silhouette.
+                    local function trackPiece(x, y, width, height, rotation)
+                        local piece = Instance.new("Frame")
+                        piece:SetAttribute("SettingsControlVisual", true)
+                        piece.Position = UDim2.fromOffset(x, y)
+                        piece.Size = UDim2.fromOffset(width, height)
+                        piece.Rotation = rotation
+                        piece.BorderSizePixel = 0
+                        piece.ZIndex = track.ZIndex
+                        rounded(piece, height / 2)
+                        piece.Parent = track
+                        return piece
+                    end
+                    local left = trackPiece(0, 0, 30, 30, 0)
+                    local right = trackPiece(44, 4, 30, 30, 0)
+                    local bridge = trackPiece(12, 5, 50, 24, 6)
+
                     local knob = Instance.new("Frame")
                     knob:SetAttribute("SettingsControlVisual", true)
-                    knob.AnchorPoint = Vector2.new(0, 0.5)
+                    knob.AnchorPoint = Vector2.new(0.5, 0.5)
                     knob.Size = UDim2.fromOffset(20, 20)
+                    knob.BorderSizePixel = 0
                     knob.ZIndex = track.ZIndex + 1
                     rounded(knob, 10)
                     knob.Parent = track
                     local badge = label(track, "", 11)
+                    badge.AnchorPoint = Vector2.new(0.5, 0.5)
                     badge.TextXAlignment = Enum.TextXAlignment.Center
-                    badge.Size = UDim2.fromOffset(33, 32)
+                    badge.Size = UDim2.fromOffset(32, 24)
                     badge.ZIndex = track.ZIndex + 1
                     local motion, previousState
                     local function update(animate)
@@ -614,10 +636,13 @@ function UI.create(dependencies)
                         if previousState == enabled then return end
                         previousState = enabled
                         badge.Text = enabled and "ON" or "OFF"
-                        badge.Position = UDim2.fromOffset(enabled and 5 or 34, 0)
-                        track.BackgroundColor3 = enabled and WINTER_COLORS.active or WINTER_COLORS.input
-                        knob.BackgroundColor3 = enabled and WINTER_COLORS.ice or WINTER_COLORS.muted
-                        local position = UDim2.new(0, enabled and 48 or 6, 0.5, 0)
+                        badge.Position = enabled and UDim2.fromOffset(21, 15) or UDim2.fromOffset(53, 19)
+                        local trackColor = enabled and UI_COLORS.active or UI_COLORS.input
+                        left.BackgroundColor3 = trackColor
+                        right.BackgroundColor3 = trackColor
+                        bridge.BackgroundColor3 = trackColor
+                        knob.BackgroundColor3 = enabled and UI_COLORS.highlight or UI_COLORS.muted
+                        local position = enabled and UDim2.fromOffset(59, 19) or UDim2.fromOffset(15, 15)
                         if motion then motion:Cancel() end
                         if animate then
                             motion = TweenService:Create(knob, TweenInfo.new(0.17, Enum.EasingStyle.Quad), {Position = position})
@@ -647,12 +672,12 @@ function UI.create(dependencies)
                     track:SetAttribute("SettingsControlVisual", true)
                     track.Position = UDim2.fromOffset(8, 15)
                     track.Size = UDim2.fromOffset(90, 6)
-                    track.BackgroundColor3 = WINTER_COLORS.surface
+                    track.BackgroundColor3 = UI_COLORS.surface
                     rounded(track, 3)
                     track.Parent = hit
                     local fill = Instance.new("Frame")
                     fill:SetAttribute("SettingsControlVisual", true)
-                    fill.BackgroundColor3 = WINTER_COLORS.ice
+                    fill.BackgroundColor3 = UI_COLORS.highlight
                     fill.BorderSizePixel = 0
                     rounded(fill, 3)
                     fill.Parent = track
@@ -660,7 +685,7 @@ function UI.create(dependencies)
                     thumb:SetAttribute("SettingsControlVisual", true)
                     thumb.AnchorPoint = Vector2.new(0.5, 0.5)
                     thumb.Size = UDim2.fromOffset(14, 14)
-                    thumb.BackgroundColor3 = WINTER_COLORS.text
+                    thumb.BackgroundColor3 = UI_COLORS.text
                     rounded(thumb, 7)
                     thumb.Parent = track
 
@@ -737,28 +762,28 @@ function UI.create(dependencies)
             hopStatusBox.Size = UDim2.new(0, 360, 0, 78)
             hopStatusBox.Position = UDim2.new(1, -14, 1, -14)
             hopStatusBox.AnchorPoint = Vector2.new(1, 1)
-            hopStatusBox.BackgroundColor3 = WINTER_COLORS.panel
+            hopStatusBox.BackgroundColor3 = UI_COLORS.panel
             hopStatusBox.BackgroundTransparency = 1
             hopStatusBox.BorderSizePixel = 0
             hopStatusBox.Visible = false
             hopStatusBox.ZIndex = 20
             hopStatusBox.Parent = screen
             local hopStatusGradient = Instance.new("UIGradient")
-            hopStatusGradient.Color = ColorSequence.new(WINTER_COLORS.panel, WINTER_COLORS.background)
+            hopStatusGradient.Color = ColorSequence.new(UI_COLORS.panel, UI_COLORS.background)
             hopStatusGradient.Rotation = 0
             hopStatusGradient.Parent = hopStatusBox
             local hopStatusCorner = Instance.new("UICorner")
             hopStatusCorner.CornerRadius = UDim.new(0, 10)
             hopStatusCorner.Parent = hopStatusBox
             local hopStatusStroke = Instance.new("UIStroke")
-            hopStatusStroke.Color = WINTER_COLORS.ice
+            hopStatusStroke.Color = UI_COLORS.highlight
             hopStatusStroke.Transparency = 1
             hopStatusStroke.Thickness = 1
             hopStatusStroke.Parent = hopStatusBox
             local hopStatusAccent = Instance.new("Frame")
             hopStatusAccent.Size = UDim2.new(0, 4, 1, -20)
             hopStatusAccent.Position = UDim2.new(0, 7, 0, 10)
-            hopStatusAccent.BackgroundColor3 = WINTER_COLORS.ice
+            hopStatusAccent.BackgroundColor3 = UI_COLORS.highlight
             hopStatusAccent.BackgroundTransparency = 1
             hopStatusAccent.BorderSizePixel = 0
             hopStatusAccent.ZIndex = 21
@@ -772,7 +797,7 @@ function UI.create(dependencies)
             hopStatusTitle.BackgroundTransparency = 1
             hopStatusTitle.Font = Enum.Font.BuilderSansBold
             hopStatusTitle.Text = "SERVER HOP RETRIER"
-            hopStatusTitle.TextColor3 = Color3.fromRGB(155, 245, 207)
+            hopStatusTitle.TextColor3 = UI_COLORS.text
             hopStatusTitle.TextTransparency = 1
             hopStatusTitle.TextSize = 13
             hopStatusTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -784,7 +809,7 @@ function UI.create(dependencies)
             hopStatusText.BackgroundTransparency = 1
             hopStatusText.Font = Enum.Font.GothamMedium
             hopStatusText.Text = "Searching for servers..."
-            hopStatusText.TextColor3 = Color3.fromRGB(226, 235, 242)
+            hopStatusText.TextColor3 = UI_COLORS.text
             hopStatusText.TextTransparency = 1
             hopStatusText.TextSize = 11
             hopStatusText.TextWrapped = true
@@ -853,7 +878,7 @@ function UI.create(dependencies)
             activityFrame.Size = UDim2.new(0, 286, 0, 58)
             activityFrame.Position = UDim2.new(1, -14, 1, -100)
             activityFrame.AnchorPoint = Vector2.new(1, 1)
-            activityFrame.BackgroundColor3 = WINTER_COLORS.panel
+            activityFrame.BackgroundColor3 = UI_COLORS.panel
             activityFrame.BackgroundTransparency = 1
             activityFrame.BorderSizePixel = 0
             activityFrame.Visible = false
@@ -863,7 +888,7 @@ function UI.create(dependencies)
             activityCorner.CornerRadius = UDim.new(0, 9)
             activityCorner.Parent = activityFrame
             local activityStroke = Instance.new("UIStroke")
-            activityStroke.Color = WINTER_COLORS.ice
+            activityStroke.Color = UI_COLORS.highlight
             activityStroke.Transparency = 1
             activityStroke.Thickness = 1
             activityStroke.Parent = activityFrame
@@ -873,7 +898,7 @@ function UI.create(dependencies)
             activityText.BackgroundTransparency = 1
             activityText.Font = Enum.Font.GothamSemibold
             activityText.Text = ""
-            activityText.TextColor3 = Color3.fromRGB(245, 255, 247)
+            activityText.TextColor3 = UI_COLORS.text
             activityText.TextTransparency = 1
             activityText.TextSize = 12
             activityText.TextWrapped = true
@@ -938,7 +963,7 @@ function UI.create(dependencies)
             -- position bottom-left, keep margin and ensure it's visible on mobile
             mainFrame.AnchorPoint = Vector2.new(0, 1)
             mainFrame.Position = UDim2.new(0, 12, 1, -12)
-            mainFrame.BackgroundColor3 = WINTER_COLORS.background
+            mainFrame.BackgroundColor3 = UI_COLORS.background
             mainFrame.BackgroundTransparency = 0
             mainFrame.ClipsDescendants = true
             mainFrame.Parent = screen
@@ -958,7 +983,7 @@ function UI.create(dependencies)
             titleBar.Name = "TitleBar"
             titleBar.Size = UDim2.new(1, -16, 0, 40)
             titleBar.Position = UDim2.fromOffset(8, 6)
-            titleBar.BackgroundColor3 = WINTER_COLORS.titleTop
+            titleBar.BackgroundColor3 = Color3.new(1, 1, 1)
             titleBar.BackgroundTransparency = 0
             titleBar.Parent = mainFrame
             titleBar.Active = true
@@ -968,33 +993,11 @@ function UI.create(dependencies)
             titleCorner.Parent = titleBar
             local titleGradient = Instance.new("UIGradient")
             titleGradient.Color = ColorSequence.new{
-                ColorSequenceKeypoint.new(0, WINTER_COLORS.titleTop),
-                ColorSequenceKeypoint.new(1, WINTER_COLORS.titleBottom),
+                ColorSequenceKeypoint.new(0, UI_COLORS.titleTop),
+                ColorSequenceKeypoint.new(1, UI_COLORS.titleBottom),
             }
             titleGradient.Rotation = 90
             titleGradient.Parent = titleBar
-            -- Draw the lower edge as a continuous wave using native frames.
-            local waveWidth = MAIN_W - 16 - 32
-            local segments = 40
-            local function waveY(progress)
-                return 36 + math.sin(progress * math.pi * 4) * 4.5 * math.sin(progress * math.pi)
-            end
-            for i = 1, segments do
-                local x0, x1 = waveWidth * (i - 1) / segments, waveWidth * i / segments
-                local y0, y1 = waveY((i - 1) / segments), waveY(i / segments)
-                local line = Instance.new("Frame")
-                line.Name = "TitleWave"
-                line:SetAttribute("SettingsControlVisual", true)
-                line.AnchorPoint = Vector2.new(0.5, 0.5)
-                line.Position = UDim2.fromOffset(16 + (x0 + x1) / 2, (y0 + y1) / 2)
-                line.Size = UDim2.fromOffset(Vector2.new(x1 - x0, y1 - y0).Magnitude + 0.8, 2.5)
-                line.Rotation = math.deg(math.atan2(y1 - y0, x1 - x0))
-                line.BackgroundColor3 = WINTER_COLORS.ice
-                line.BackgroundTransparency = 0.36
-                line.BorderSizePixel = 0
-                line.ZIndex = 51
-                line.Parent = titleBar
-            end
             local titleLblTop = Instance.new("TextLabel")
             titleLblTop.Size = UDim2.new(1, -240, 0, 34)
             titleLblTop.Position = UDim2.fromOffset(46, 0)
@@ -1010,11 +1013,11 @@ function UI.create(dependencies)
             liveUsersLabel.Name = "LiveUsersTracker"
             liveUsersLabel.Size = UDim2.new(0, 180, 0, 22)
             liveUsersLabel.Position = UDim2.new(1, -194, 0, 6)
-            liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
+            liveUsersLabel.BackgroundColor3 = UI_COLORS.badge
             liveUsersLabel.BorderSizePixel = 0
             liveUsersLabel.Font = Enum.Font.GothamSemibold
             liveUsersLabel.Text = "LIVE UI SESSIONS: …"
-            liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
+            liveUsersLabel.TextColor3 = UI_COLORS.badgeText
             liveUsersLabel.TextSize = 9
             liveUsersLabel.ZIndex = 51
             liveUsersLabel.Parent = titleBar
@@ -1022,7 +1025,7 @@ function UI.create(dependencies)
             liveUsersCorner.CornerRadius = UDim.new(0, 6)
             liveUsersCorner.Parent = liveUsersLabel
             local liveUsersStroke = Instance.new("UIStroke")
-            liveUsersStroke.Color = WINTER_COLORS.badgeEdge
+            liveUsersStroke.Color = UI_COLORS.badgeEdge
             liveUsersStroke.Thickness = 1
             liveUsersStroke.Parent = liveUsersLabel
 
@@ -1073,8 +1076,8 @@ function UI.create(dependencies)
                     else
                         liveUsersLabel.Text = "LIVE UI SESSIONS: —"
                     end
-                    liveUsersLabel.TextColor3 = WINTER_COLORS.badgeText
-                    liveUsersLabel.BackgroundColor3 = WINTER_COLORS.badge
+                    liveUsersLabel.TextColor3 = UI_COLORS.badgeText
+                    liveUsersLabel.BackgroundColor3 = UI_COLORS.badge
                     task.wait(30)
                 end
                 trackerRequest("/v1/leave", "POST", {
@@ -1108,7 +1111,7 @@ function UI.create(dependencies)
                 stripe.AnchorPoint = Vector2.new(0.5, 0)
                 stripe.Position = UDim2.new(0.5, 0, 0, i)
                 stripe.Size = UDim2.fromOffset(16 - i * 2, 1)
-                stripe.BackgroundColor3 = WINTER_COLORS.text
+                stripe.BackgroundColor3 = UI_COLORS.text
                 stripe.BorderSizePixel = 0
                 stripe.ZIndex = 55
                 stripe.Parent = triangle
@@ -1191,7 +1194,7 @@ function UI.create(dependencies)
             mainCorner.Parent = mainFrame
             local mainStroke = Instance.new("UIStroke")
             mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            mainStroke.Color = WINTER_COLORS.edge
+            mainStroke.Color = UI_COLORS.edge
             mainStroke.Thickness = 1
             mainStroke.Parent = mainFrame
 
@@ -1201,7 +1204,7 @@ function UI.create(dependencies)
             leftCol.Size = UDim2.new(0, LEFT_W, 1, -PANEL_TOP - 12)
             -- lower left column so the titlebar doesn't overlap the first button
             leftCol.Position = UDim2.fromOffset(GAP, PANEL_TOP)
-            leftCol.BackgroundColor3 = WINTER_COLORS.panel
+            leftCol.BackgroundColor3 = UI_COLORS.panel
             leftCol.BackgroundTransparency = 0
             leftCol.Parent = mainFrame
             local leftCorner = Instance.new("UICorner")
@@ -1209,7 +1212,7 @@ function UI.create(dependencies)
             leftCorner.Parent = leftCol
             local leftStroke = Instance.new("UIStroke")
             leftStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            leftStroke.Color = WINTER_COLORS.edge
+            leftStroke.Color = UI_COLORS.edge
             leftStroke.Thickness = 1
             leftStroke.Parent = leftCol
 
@@ -1229,7 +1232,7 @@ function UI.create(dependencies)
             sidebarTitle.Font = UI_FONT
             sidebarTitle.TextSize = 11
             sidebarTitle.TextXAlignment = Enum.TextXAlignment.Left
-            sidebarTitle.TextColor3 = WINTER_COLORS.muted
+            sidebarTitle.TextColor3 = UI_COLORS.muted
             sidebarTitle.Parent = leftCol
             local sidebarPadding = Instance.new("UIPadding")
             sidebarPadding.PaddingLeft = UDim.new(0, 12)
@@ -1269,13 +1272,13 @@ function UI.create(dependencies)
                 tabText.Font = UI_FONT
                 tabText.TextSize = 15
                 tabText.TextXAlignment = Enum.TextXAlignment.Left
-                tabText.TextColor3 = WINTER_COLORS.text
+                tabText.TextColor3 = UI_COLORS.text
                 tabText.Parent = btn
                 local tabAccent = Instance.new("Frame")
                 tabAccent.Name = "TabAccent"
                 tabAccent.Size = UDim2.new(0, 3, 1, -12)
                 tabAccent.Position = UDim2.new(0, 5, 0, 6)
-                tabAccent.BackgroundColor3 = WINTER_COLORS.ice
+                tabAccent.BackgroundColor3 = UI_COLORS.highlight
                 tabAccent.BorderSizePixel = 0
                 tabAccent.Visible = false
                 tabAccent.Parent = btn
@@ -1304,7 +1307,7 @@ function UI.create(dependencies)
                 frame.Size = UDim2.new(0, rightW, 1, -PANEL_TOP - 12)
                 -- right-side frames aligned below titlebar
                 frame.Position = UDim2.fromOffset(rightX, PANEL_TOP)
-                frame.BackgroundColor3 = WINTER_COLORS.panel
+                frame.BackgroundColor3 = UI_COLORS.panel
                 frame.BackgroundTransparency = 0
                 frame.Visible = (item.key == "Main")
                 frame.Parent = mainFrame
@@ -1313,7 +1316,7 @@ function UI.create(dependencies)
                 panelCorner.Parent = frame
                 local panelStroke = Instance.new("UIStroke")
                 panelStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-                panelStroke.Color = WINTER_COLORS.edge
+                panelStroke.Color = UI_COLORS.edge
                 panelStroke.Thickness = 1
                 panelStroke.Parent = frame
                 tabFrames[item.key] = frame
@@ -1346,14 +1349,14 @@ function UI.create(dependencies)
                 for k, btn in pairs(tabButtons) do
                     local isActive = (k == name)
                     btn:SetAttribute("WinterSelected", isActive)
-                    btn.BackgroundColor3 = isActive and WINTER_COLORS.active or WINTER_COLORS.surface
-                    btn.TextColor3 = WINTER_COLORS.text
+                    btn.BackgroundColor3 = isActive and UI_COLORS.active or UI_COLORS.surface
+                    btn.TextColor3 = UI_COLORS.text
                     btn.Font = UI_FONT
                     btn.TextSize = 15
                     local accent = btn:FindFirstChild("TabAccent")
                     if accent then accent.Visible = isActive end
                     local stroke = btn:FindFirstChildOfClass("UIStroke")
-                    if stroke then stroke.Color = isActive and WINTER_COLORS.ice or WINTER_COLORS.edge end
+                    if stroke then stroke.Color = isActive and UI_COLORS.highlight or UI_COLORS.edge end
                 end
                 tabFrames[name].Visible = true
             end
@@ -1591,7 +1594,7 @@ function UI.create(dependencies)
                 setGoalBarButton.Size = UDim2.new(0, 130, 0, 26)
                 setGoalBarButton.Position = UDim2.fromOffset(140, 67)
                 setGoalBarButton.Text = "Set Bar Goal"
-                setGoalBarButton.BackgroundColor3 = Color3.fromRGB(50, 95, 145)
+                setGoalBarButton.BackgroundColor3 = UI_COLORS.surface
                 setGoalBarButton.TextColor3 = Color3.new(1, 1, 1)
                 setGoalBarButton.Parent = goalRow
                 styleButton(setGoalBarButton)
@@ -1610,7 +1613,7 @@ function UI.create(dependencies)
                         button:SetAttribute("GoalColorSelected", selected)
                         local stroke = button:FindFirstChildOfClass("UIStroke")
                         if stroke then
-                            stroke.Color = selected and WINTER_COLORS.text or WINTER_COLORS.edge
+                            stroke.Color = selected and UI_COLORS.text or UI_COLORS.edge
                             stroke.Thickness = selected and 2 or 1
                         end
                     end
@@ -1624,7 +1627,7 @@ function UI.create(dependencies)
                     button.Text = color.label
                     button.Font = UI_FONT
                     button.TextSize = 15
-                    button.TextColor3 = Color3.fromRGB(27, 34, 44)
+                    button.TextColor3 = UI_COLORS.background
                     button.BackgroundColor3 = color.swatch
                     button.AutoButtonColor = false
                     button:SetAttribute("GoalBarColor", colorName)
@@ -2440,7 +2443,7 @@ function UI.create(dependencies)
                     autoServerHopTask = nil
                 end)
             end
-            applyWinterTheme(screen)
+            applyTheme(screen)
             addButtonSounds(screen)
             SpinFeature.startBoothReturnMonitor()
             screen.Enabled = true
